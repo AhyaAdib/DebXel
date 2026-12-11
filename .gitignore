@@ -1,0 +1,39 @@
+# Local tools and external installations
+local_tools/
+
+# Vivado generated files
+.Xil/
+*.jou
+*.log
+*.str
+*.wdb
+*.bit
+*.bin
+*.ltx
+*.dcp
+*.runs/
+*.cache/
+*.gen/
+*.hw/
+*.ip_user_files/
+*.sim/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Jupyter
+*.autosave
+
+# Temporary and OS files
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
