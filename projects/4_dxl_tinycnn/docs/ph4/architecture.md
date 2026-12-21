@@ -1,4 +1,4 @@
-# DebXel D3 PH4 — Track A
+# DebXel D3 PH4: Track A
 # WP01 Architecture Specification and Configuration Baseline
 
 **Project:** `4_dxl_tinycnn`  
@@ -8,7 +8,7 @@
 **Target FPGA:** `xc7s25csga225-1`  
 **Engineering phase:** D3_PH4  
 **Document:** WP01 Architecture Specification  
-**Status:** Architecture decisions confirmed — implementation baseline  
+**Status:** Architecture decisions confirmed: implementation baseline  
 **Version:** 0.2.0  
 **Date:** 2026-12-21
 
@@ -47,6 +47,7 @@ Current directory structure:
 ```text
 projects/4_dxl_tinycnn/
 ├── config
+│   ├── config_tools.py
 │   ├── dxl_tinycnn.json
 │   └── dxl_tinycnn.json.bak
 ├── constraints
@@ -67,9 +68,6 @@ projects/4_dxl_tinycnn/
 │   ├── notebooks
 │   │   └── image_to_fpga.ipynb
 │   └── scripts
-│       ├── __pycache__
-│       │   └── config_tools.cpython-312.pyc
-│       └── config_tools.py
 ├── reference
 │   ├── expected_outputs
 │   ├── input_images
@@ -241,9 +239,9 @@ Any architecture change must be documented with its reason, expected benefit, me
 
 ---
 
-## 5. WP01.1 — Sequential MAC architecture
+## 5. WP01.1: Sequential MAC architecture
 
-**Decision: A — Sequential MAC**
+**Decision: A: Sequential MAC**
 
 The initial convolution engine will use one reusable multiply-accumulate datapath.
 
@@ -296,9 +294,9 @@ The first implementation prioritizes correctness, resource efficiency, and confi
 
 ---
 
-## 6. WP01.2 — Streaming line-buffer memory architecture
+## 6. WP01.2: Streaming line-buffer memory architecture
 
-**Decision: C — Streaming line buffers without full-frame buffer**
+**Decision: C: Streaming line buffers without full-frame buffer**
 
 The input image will be processed as a pixel stream.
 
@@ -352,9 +350,9 @@ Output feature storage is a separate architectural concern and must not be confu
 
 ---
 
-## 7. WP01.3 — Generic configurable arithmetic
+## 7. WP01.3: Generic configurable arithmetic
 
-**Decision: C — Generic configurable arithmetic with synthesis-time optimization**
+**Decision: C: Generic configurable arithmetic with synthesis-time optimization**
 
 The arithmetic implementation must remain generic while allowing synthesis-time optimization for known configurations.
 
@@ -414,9 +412,9 @@ A narrower internal accumulator may be considered only after range analysis and 
 
 ---
 
-## 8. WP01.4 — JSON master configuration architecture
+## 8. WP01.4: JSON master configuration architecture
 
-**Decision: A — JSON master + generated Verilog header**
+**Decision: A: JSON master + generated Verilog header**
 
 This is the central configuration decision.
 
@@ -437,7 +435,7 @@ projects/4_dxl_tinycnn/rtl/common/generated/dxl_tinycnn_config.vh
 Configuration generator:
 
 ```text
-projects/4_dxl_tinycnn/host/scripts/config_tools.py
+projects/4_dxl_tinycnn/config/config_tools.py
 ```
 
 ### 8.1 Configuration flow
@@ -516,25 +514,25 @@ PH4 must support the agreed 16×16 and 32×32 input profiles.
 
 The configuration should have one active profile at a time. The active profile controls the generated RTL configuration.
 
-The initial default profile is 16×16, preserving the PH3 baseline. The 32×32 profile provides the second agreed test configuration.
+The current active profile is `lsi_level2_3`, which resolves to 32×32. The JSON also defines `test` at 16×16, `lsi_level0` at 3×3, and `extended` at 64×64. These profiles are configuration choices. Their presence does not mean every profile has been validated in RTL.
 
 The design must not require manual editing of multiple RTL modules when switching between these profiles.
 
 ### 8.4 Configuration compatibility
 
-The current `config_tools.py` implementation must be reviewed before changing the schema.
+The current generator is located at `config/config_tools.py`. It resolves the selected profile into `image.input_width` and `image.input_height` before validation and header generation.
 
-WP02 must update the validator and generator to support the PH4 schema.
+The current JSON keeps the profile dimensions under `image.profiles`. The top-level input dimensions remain present as fallback values, but the selected profile is authoritative when profile resolution runs.
 
-If the existing generator expects the original top-level `image.input_width` and `image.input_height` fields, retain those fields as the active resolved values. Do not silently remove them during migration.
+The generator builds a curated set of RTL macros. It exports active image dimensions, convolution dimensions and coefficients, output dimensions, clock frequency, and UART baud rate. It does not export every JSON field as a Verilog macro. Host-only settings remain in the JSON for host-side tools.
 
-The profile selection mechanism must update these resolved fields before generating the Verilog header.
+The generated header currently reflects the active 32×32 profile. The repository contains both the JSON source and generated header. The generator should still be run with its check mode in the local environment before treating the files as reproducibly verified.
 
 ---
 
-## 9. WP01.5 — Synchronous valid/ready interfaces
+## 9. WP01.5: Synchronous valid/ready interfaces
 
-**Decision: A — Synchronous valid/ready interfaces**
+**Decision: A: Synchronous valid/ready interfaces**
 
 Major datapath and data-transfer modules will use synchronous valid/ready interfaces.
 
@@ -555,16 +553,16 @@ $$
 ### 9.2 Example interface
 
 ```verilog
-input  wire        clk;
-input  wire        rst;
+input  wire        clk.
+input  wire        rst.
 
-input  wire        in_valid;
-output wire        in_ready;
-input  wire [7:0]  in_data;
+input  wire        in_valid.
+output wire        in_ready.
+input  wire [7:0]  in_data.
 
-output wire        out_valid;
-input  wire        out_ready;
-output wire [31:0] out_data;
+output wire        out_valid.
+input  wire        out_ready.
+output wire [31:0] out_data.
 ```
 
 Actual payload widths must be derived from the generated configuration where practical.
@@ -584,9 +582,9 @@ Not every internal control signal must be converted into a streaming interface. 
 
 ---
 
-## 10. WP01.6 — Configurable memory addressing
+## 10. WP01.6: Configurable memory addressing
 
-**Decision: C — Configurable addressing order**
+**Decision: C: Configurable addressing order**
 
 The architecture must not hard-code row-major addressing throughout the design.
 
@@ -597,9 +595,9 @@ The architecture should make the addressing convention explicit and centrally co
 ### 10.1 Initial supported convention
 
 ```text
-Row 0: pixel 0, pixel 1, pixel 2, ...
-Row 1: pixel 0, pixel 1, pixel 2, ...
-Row 2: pixel 0, pixel 1, pixel 2, ...
+Row 0: pixel 0, pixel 1, pixel 2, ..
+Row 1: pixel 0, pixel 1, pixel 2, ..
+Row 2: pixel 0, pixel 1, pixel 2, ..
 ```
 
 The first pixel in the stream corresponds to the top-left pixel of the image.
@@ -620,9 +618,9 @@ Additional addressing conventions should be added only when required and verifie
 
 ---
 
-## 11. WP01.7 — Hierarchical controller
+## 11. WP01.7: Hierarchical controller
 
-**Decision: C — Hierarchical controller**
+**Decision: C: Hierarchical controller**
 
 The controller architecture will use a hierarchy rather than one monolithic FSM or unrelated distributed FSMs.
 
@@ -654,9 +652,9 @@ Avoid unnecessary FSM duplication. Each controller should have a clear ownership
 
 ---
 
-## 12. WP01.8 — Full verification framework
+## 12. WP01.8: Full verification framework
 
-**Decision: C — Full verification framework**
+**Decision: C: Full verification framework**
 
 Verification must cover more than a single successful simulation.
 
@@ -664,7 +662,7 @@ The PH4 verification framework must compare RTL behavior against the Python refe
 
 ### 12.1 Verification layers
 
-**Layer 1 — Unit tests**
+**Layer 1: Unit tests**
 
 Test individual modules:
 
@@ -674,19 +672,19 @@ Test individual modules:
 - Controller.
 - Output interface.
 
-**Layer 2 — Integration tests**
+**Layer 2: Integration tests**
 
 Test the connected convolution datapath and controller.
 
-**Layer 3 — Reference comparison**
+**Layer 3: Reference comparison**
 
 Compare RTL output with the Python reference for identical inputs and configurations.
 
-**Layer 4 — Configuration tests**
+**Layer 4: Configuration tests**
 
 Test multiple input dimensions and relevant arithmetic configurations.
 
-**Layer 5 — Boundary tests**
+**Layer 5: Boundary tests**
 
 Include:
 
@@ -719,9 +717,9 @@ Synthesis and implementation reports must be recorded separately from functional
 
 ---
 
-## 13. WP01.9 — Extension-aware architecture
+## 13. WP01.9: Extension-aware architecture
 
-**Decision: B — Extension-aware architecture**
+**Decision: B: Extension-aware architecture**
 
 PH4 must leave clean architectural boundaries for later expansion.
 
@@ -767,9 +765,9 @@ PH4 must establish the architecture needed for this progression without claiming
 
 ---
 
-## 14. WP01.10 — Complete design package
+## 14. WP01.10: Complete design package
 
-**Decision: C — Complete design package**
+**Decision: C: Complete design package**
 
 The architecture must be documented as an implementable engineering package.
 
@@ -804,7 +802,7 @@ These statuses must not be mixed.
 
 ## 15. Updated PH4 master JSON configuration
 
-The following is the proposed PH4 master configuration baseline.
+The following is the current PH4 master configuration in the repository.
 
 Canonical file:
 
@@ -828,7 +826,26 @@ config/dxl_tinycnn.json
   },
 
   "image": {
-    "active_profile": "baseline_16x16",
+    "active_profile": "lsi_level2_3",
+
+    "profiles": {
+      "test": {
+        "width": 16,
+        "height": 16
+      },
+      "lsi_level0": {
+        "width": 3,
+        "height": 3
+      },
+      "lsi_level2_3": {
+        "width": 32,
+        "height": 32
+      },
+      "extended": {
+        "width": 64,
+        "height": 64
+      }
+    },
 
     "input_width": 16,
     "input_height": 16,
@@ -836,46 +853,29 @@ config/dxl_tinycnn.json
     "color_mode": "grayscale",
     "pixel_bits": 8,
     "pixel_signed": false,
-
     "resize_method": "bilinear",
     "pixel_range": [0, 255],
     "normalization": "uint8_0_255",
-
     "flatten_order": "row_major",
-    "input_path": "host/images/sample.png",
-
-    "profiles": {
-      "baseline_16x16": {
-        "input_width": 16,
-        "input_height": 16
-      },
-      "extended_32x32": {
-        "input_width": 32,
-        "input_height": 32
-      }
-    }
+    "input_path": "host/images/sample.png"
   },
 
   "convolution": {
     "kernel_name": "sobel_x",
     "kernel_width": 3,
     "kernel_height": 3,
-
     "kernel_coefficients": [
       [-1, 0, 1],
       [-2, 0, 2],
       [-1, 0, 1]
     ],
-
     "stride": 1,
     "padding": 0,
-
     "coefficient_bits": 8,
     "coefficient_signed": true,
-
     "accumulator_bits": 32,
     "accumulator_signed": true,
-
+    "output_bits": 32,
     "output_format": "signed_int32"
   },
 
@@ -887,19 +887,25 @@ config/dxl_tinycnn.json
 
   "memory": {
     "architecture": "streaming_line_buffer",
-    "input_frame_buffer": false,
+    "full_frame_buffer": false,
+    "line_buffer_count": 2,
+    "window_registers": true,
+    "input_storage": "distributed_or_register",
+    "output_storage": "separate",
     "addressing_order": "row_major"
   },
 
   "compute": {
     "architecture": "sequential_mac",
-    "arithmetic_mode": "generic_configurable",
-    "synthesis_optimization": true
+    "parallel_multipliers": 1,
+    "reuse_mac": true,
+    "coefficient_optimization": true
   },
 
   "control": {
     "architecture": "hierarchical_fsm",
-    "interface_protocol": "valid_ready"
+    "interface": "valid_ready",
+    "synchronous_reset": true
   },
 
   "transport": {
@@ -937,12 +943,12 @@ New PH4 artifacts use `4_dxl_tinycnn` and phase `D3_PH4`. The version is advance
 
 The two supported profiles are explicitly defined:
 
-- `baseline_16x16`
-- `extended_32x32`
+- `test` (16×16)
+- `lsi_level0` (3×3)
+- `lsi_level2_3` (32×32)
+- `extended` (64×64)
 
-The active dimensions are resolved into `image.input_width` and `image.input_height`. This preserves compatibility with existing code that may read those fields directly.
-
-Changing the active profile must update the resolved dimensions before configuration validation and RTL generation.
+The generator resolves the active profile into `image.input_width` and `image.input_height` before validation and RTL generation. The checked-in fallback values are currently 16×16, while the selected profile and generated header are 32×32. This is expected because the profile resolver replaces the fallback dimensions at runtime.
 
 **Memory, compute, and control**
 
@@ -952,7 +958,7 @@ These new sections make the WP01 decisions machine-readable:
 - `compute.architecture`
 - `control.architecture`
 
-They describe the intended architecture; they do not prove that the corresponding RTL has been implemented.
+They describe the intended architecture. They do not prove that the corresponding RTL has been implemented.
 
 **Transport**
 
@@ -1003,7 +1009,7 @@ The generator must use the same dimension calculation as the Python reference.
 
 ## 16. Proposed RTL module architecture
 
-The current empty RTL directories provide the intended implementation locations.
+The `compute`, `control`, `convolution`, and `memory` directories are present, but the current repository snapshot does not yet contain the planned PH4 RTL modules in those directories. The existing RTL currently includes the UART communication modules, FIFO, and UART echo top-level designs.
 
 Proposed module responsibilities:
 
@@ -1058,7 +1064,7 @@ The confirmed PH4 Track A work-package sequence is:
 |---|---|---|
 | WP00 | PH3 inheritance and project audit | Verified starting baseline |
 | WP01 | Architecture specification | This document |
-| WP02 | Configuration generator | Validated JSON-to-Verilog flow |
+| WP02 | Configuration compiler | Profile resolution, validation, and JSON-to-Verilog header generation |
 | WP03 | Image memory | Configurable line-buffer storage |
 | WP04 | Window generator | Correct sliding-window generation |
 | WP05 | MAC engine | Sequential configurable MAC |
@@ -1069,7 +1075,9 @@ The confirmed PH4 Track A work-package sequence is:
 
 WP01 defines the architecture and interfaces that subsequent work packages must implement.
 
-WP04 in this roadmap specifically concerns the window generator. It must follow the memory and interface contracts defined here. It must not redefine the master configuration architecture independently.
+WP02 now has a configuration compiler at `config/config_tools.py`, a master JSON file, and a generated Verilog header in the repository. The checked-in artifacts are consistent with the selected 32×32 profile by inspection. A local `--check` run is still required to verify reproducibility.
+
+WP03 is the next hardware implementation step. It must implement the line-buffer storage according to the memory and interface contracts defined here. WP04 then builds the sliding-window generator on top of that storage.
 
 ---
 
@@ -1109,7 +1117,7 @@ WP01 is considered complete when:
 The following are implementation tasks, not WP01 completion requirements:
 
 - [ ] Update `config/dxl_tinycnn.json` in the repository.
-- [ ] Update `host/scripts/config_tools.py` for the PH4 schema.
+- [ ] Update `config/config_tools.py` for the PH4 schema.
 - [ ] Generate the PH4 Verilog header.
 - [ ] Verify generated-header consistency.
 - [ ] Implement the RTL modules.
@@ -1117,7 +1125,15 @@ The following are implementation tasks, not WP01 completion requirements:
 
 ---
 
-## 20. Known limitations and decisions deferred
+## 20. Repository implementation snapshot
+
+The repository currently contains the PH4 master JSON, the configuration compiler, and the generated Verilog header. The selected profile is `lsi_level2_3` at 32×32. The generated header defines a 30×30 output for the configured 3×3 kernel with stride 1 and no padding.
+
+The PH4 RTL implementation is not yet present in the planned compute, control, convolution, and memory module directories. The current top-level hardware files are still the UART echo designs. The UART path is a transport test and must not be described as a convolution datapath.
+
+This snapshot is based on the files available in the repository when this document was updated. It does not replace local simulation, synthesis, or generator checks.
+
+## 21. Known limitations and decisions deferred
 
 The following details must be resolved during implementation rather than silently assumed:
 
@@ -1136,7 +1152,7 @@ The architecture should remain sufficiently generic to support measured improvem
 
 ---
 
-## 21. Final architecture statement
+## 22. Final architecture statement
 
 DebXel D3 PH4 Track A will implement a configurable, streaming convolution accelerator for the Cmod S7-25 FPGA.
 
@@ -1153,8 +1169,8 @@ The initial architecture uses:
 - Extension-aware module boundaries.
 - A complete design and verification document package.
 
-The initial image profiles are 16×16 and 32×32, with 16×16 as the active baseline.
+The current image profiles are 16×16, 3×3, 32×32, and 64×64. The active profile is `lsi_level2_3` at 32×32.
 
 The PH3 reference implementation and evidence remain preserved. PH4 is responsible for turning the established mathematical operation into a verified hardware datapath.
 
-**WP01 architecture decisions are confirmed. Implementation begins with WP02: configuration validation and generation.**
+**WP01 architecture decisions are confirmed. WP02 configuration artifacts are present in the repository. The next hardware work package is WP03, which implements the line buffer.**
