@@ -1,0 +1,121 @@
+
+{
+  "project": {
+    "name": "4_dxl_tinycnn",
+    "phase": "D3_PH4",
+    "version": "0.2.0"
+  },
+
+  "hardware": {
+    "board": "Cmod_S7_25",
+    "fpga_part": "xc7s25csga225-1",
+    "clock_hz": 12000000,
+    "uart_baud": 115200
+  },
+
+  "image": {
+    "active_profile": "lsi_level2_3",
+
+    "profiles": {
+      "test": {
+        "width": 16,
+        "height": 16
+      },
+      "lsi_level0": {
+        "width": 3,
+        "height": 3
+      },
+      "lsi_level2_3": {
+        "width": 32,
+        "height": 32
+      },
+      "extended": {
+        "width": 64,
+        "height": 64
+      }
+    },
+
+    "input_width": 16,
+    "input_height": 16,
+    "input_channels": 1,
+    "color_mode": "grayscale",
+    "pixel_bits": 8,
+    "pixel_signed": false,
+    "resize_method": "bilinear",
+    "pixel_range": [0, 255],
+    "normalization": "uint8_0_255",
+    "flatten_order": "row_major",
+    "input_path": "host/images/sample.png"
+  },
+
+  "convolution": {
+    "kernel_name": "sobel_x",
+    "kernel_width": 3,
+    "kernel_height": 3,
+    "kernel_coefficients": [
+      [-1, 0, 1],
+      [-2, 0, 2],
+      [-1, 0, 1]
+    ],
+    "stride": 1,
+    "padding": 0,
+    "coefficient_bits": 8,
+    "coefficient_signed": true,
+    "accumulator_bits": 32,
+    "accumulator_signed": true,
+    "output_bits": 32,
+    "output_format": "signed_int32"
+  },
+
+  "arithmetic": {
+    "rounding": "none",
+    "overflow": "wrap",
+    "activation": "none"
+  },
+
+  "memory": {
+    "architecture": "streaming_line_buffer",
+    "full_frame_buffer": false,
+    "line_buffer_count": 2,
+    "window_registers": true,
+    "input_storage": "distributed_or_register",
+    "output_storage": "separate",
+    "addressing_order": "row_major"
+  },
+
+  "compute": {
+    "architecture": "sequential_mac",
+    "parallel_multipliers": 1,
+    "reuse_mac": true,
+    "coefficient_optimization": true
+  },
+
+  "control": {
+    "architecture": "hierarchical_fsm",
+    "interface": "valid_ready",
+    "synchronous_reset": true
+  },
+
+  "transport": {
+    "protocol": "uart",
+    "mode": "raw",
+    "data_bits": 8,
+    "stop_bits": 1,
+    "parity": "none",
+    "byte_order": "little_endian",
+    "payload_order": "row_major",
+    "include_header": false,
+    "include_checksum": false,
+    "serial_port": null,
+    "timeout": 3.0,
+    "write_timeout": 3.0,
+    "chunk_size": 64
+  },
+
+  "execution": {
+    "mode": "python_reference",
+    "generate_visualizations": true,
+    "save_intermediate_layers": true,
+    "enable_classification": false
+  }
+}

@@ -1,0 +1,517 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
+| Date         : Fri Dec 18 06:30:53 2026
+| Host         : LAPTOP-J397U0TE running 64-bit major release  (build 9200)
+| Command      : report_timing -delay_type min -max_paths 10 -file reports/ph2/uart_echo_fifo_hold.rpt
+| Design       : uart_echo_fifo_top
+| Device       : 7s25-csga225
+| Speed File   : -1  PRODUCTION 1.23 2018-06-13
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Slack (MET) :             0.078ns  (arrival time - required time)
+  Source:                 u_tx_fifo/wr_ptr_reg[0]/C
+                            (rising edge-triggered cell FDRE clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Destination:            u_tx_fifo/mem_reg_0_15_0_5/RAMA/WADR0
+                            (rising edge-triggered cell RAMD32 clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Path Group:             sys_clk_pin
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (sys_clk_pin rise@0.000ns - sys_clk_pin rise@0.000ns)
+  Data Path Delay:        0.402ns  (logic 0.141ns (35.099%)  route 0.261ns (64.901%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.014ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    1.992ns
+    Source Clock Delay      (SCD):    1.479ns
+    Clock Pessimism Removal (CPR):    0.499ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.233     0.233 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.631     0.864    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.026     0.890 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.589     1.479    u_tx_fifo/clk_IBUF_BUFG
+    SLICE_X1Y38          FDRE                                         r  u_tx_fifo/wr_ptr_reg[0]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X1Y38          FDRE (Prop_fdre_C_Q)         0.141     1.620 r  u_tx_fifo/wr_ptr_reg[0]/Q
+                         net (fo=18, routed)          0.261     1.881    u_tx_fifo/mem_reg_0_15_0_5/ADDRD0
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMA/WADR0
+  -------------------------------------------------------------------    -------------------
+
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.421     0.421 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.685     1.106    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029     1.135 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.858     1.992    u_tx_fifo/mem_reg_0_15_0_5/WCLK
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMA/CLK
+                         clock pessimism             -0.499     1.493    <hidden>
+    SLICE_X2Y37          RAMD32 (Hold_ramd32_CLK_WADR0)
+                                                      0.310     1.803    u_tx_fifo/mem_reg_0_15_0_5/RAMA
+  -------------------------------------------------------------------
+                         required time                         -1.803    <hidden>
+                         arrival time                           1.881    <hidden>
+  -------------------------------------------------------------------
+                         slack                                  0.078    <hidden>
+
+Slack (MET) :             0.078ns  (arrival time - required time)
+  Source:                 u_tx_fifo/wr_ptr_reg[0]/C
+                            (rising edge-triggered cell FDRE clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Destination:            u_tx_fifo/mem_reg_0_15_0_5/RAMA_D1/WADR0
+                            (rising edge-triggered cell RAMD32 clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Path Group:             sys_clk_pin
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (sys_clk_pin rise@0.000ns - sys_clk_pin rise@0.000ns)
+  Data Path Delay:        0.402ns  (logic 0.141ns (35.099%)  route 0.261ns (64.901%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.014ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    1.992ns
+    Source Clock Delay      (SCD):    1.479ns
+    Clock Pessimism Removal (CPR):    0.499ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.233     0.233 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.631     0.864    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.026     0.890 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.589     1.479    u_tx_fifo/clk_IBUF_BUFG
+    SLICE_X1Y38          FDRE                                         r  u_tx_fifo/wr_ptr_reg[0]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X1Y38          FDRE (Prop_fdre_C_Q)         0.141     1.620 r  u_tx_fifo/wr_ptr_reg[0]/Q
+                         net (fo=18, routed)          0.261     1.881    u_tx_fifo/mem_reg_0_15_0_5/ADDRD0
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMA_D1/WADR0
+  -------------------------------------------------------------------    -------------------
+
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.421     0.421 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.685     1.106    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029     1.135 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.858     1.992    u_tx_fifo/mem_reg_0_15_0_5/WCLK
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMA_D1/CLK
+                         clock pessimism             -0.499     1.493    <hidden>
+    SLICE_X2Y37          RAMD32 (Hold_ramd32_CLK_WADR0)
+                                                      0.310     1.803    u_tx_fifo/mem_reg_0_15_0_5/RAMA_D1
+  -------------------------------------------------------------------
+                         required time                         -1.803    <hidden>
+                         arrival time                           1.881    <hidden>
+  -------------------------------------------------------------------
+                         slack                                  0.078    <hidden>
+
+Slack (MET) :             0.078ns  (arrival time - required time)
+  Source:                 u_tx_fifo/wr_ptr_reg[0]/C
+                            (rising edge-triggered cell FDRE clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Destination:            u_tx_fifo/mem_reg_0_15_0_5/RAMB/WADR0
+                            (rising edge-triggered cell RAMD32 clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Path Group:             sys_clk_pin
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (sys_clk_pin rise@0.000ns - sys_clk_pin rise@0.000ns)
+  Data Path Delay:        0.402ns  (logic 0.141ns (35.099%)  route 0.261ns (64.901%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.014ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    1.992ns
+    Source Clock Delay      (SCD):    1.479ns
+    Clock Pessimism Removal (CPR):    0.499ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.233     0.233 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.631     0.864    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.026     0.890 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.589     1.479    u_tx_fifo/clk_IBUF_BUFG
+    SLICE_X1Y38          FDRE                                         r  u_tx_fifo/wr_ptr_reg[0]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X1Y38          FDRE (Prop_fdre_C_Q)         0.141     1.620 r  u_tx_fifo/wr_ptr_reg[0]/Q
+                         net (fo=18, routed)          0.261     1.881    u_tx_fifo/mem_reg_0_15_0_5/ADDRD0
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMB/WADR0
+  -------------------------------------------------------------------    -------------------
+
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.421     0.421 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.685     1.106    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029     1.135 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.858     1.992    u_tx_fifo/mem_reg_0_15_0_5/WCLK
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMB/CLK
+                         clock pessimism             -0.499     1.493    <hidden>
+    SLICE_X2Y37          RAMD32 (Hold_ramd32_CLK_WADR0)
+                                                      0.310     1.803    u_tx_fifo/mem_reg_0_15_0_5/RAMB
+  -------------------------------------------------------------------
+                         required time                         -1.803    <hidden>
+                         arrival time                           1.881    <hidden>
+  -------------------------------------------------------------------
+                         slack                                  0.078    <hidden>
+
+Slack (MET) :             0.078ns  (arrival time - required time)
+  Source:                 u_tx_fifo/wr_ptr_reg[0]/C
+                            (rising edge-triggered cell FDRE clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Destination:            u_tx_fifo/mem_reg_0_15_0_5/RAMB_D1/WADR0
+                            (rising edge-triggered cell RAMD32 clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Path Group:             sys_clk_pin
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (sys_clk_pin rise@0.000ns - sys_clk_pin rise@0.000ns)
+  Data Path Delay:        0.402ns  (logic 0.141ns (35.099%)  route 0.261ns (64.901%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.014ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    1.992ns
+    Source Clock Delay      (SCD):    1.479ns
+    Clock Pessimism Removal (CPR):    0.499ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.233     0.233 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.631     0.864    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.026     0.890 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.589     1.479    u_tx_fifo/clk_IBUF_BUFG
+    SLICE_X1Y38          FDRE                                         r  u_tx_fifo/wr_ptr_reg[0]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X1Y38          FDRE (Prop_fdre_C_Q)         0.141     1.620 r  u_tx_fifo/wr_ptr_reg[0]/Q
+                         net (fo=18, routed)          0.261     1.881    u_tx_fifo/mem_reg_0_15_0_5/ADDRD0
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMB_D1/WADR0
+  -------------------------------------------------------------------    -------------------
+
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.421     0.421 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.685     1.106    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029     1.135 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.858     1.992    u_tx_fifo/mem_reg_0_15_0_5/WCLK
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMB_D1/CLK
+                         clock pessimism             -0.499     1.493    <hidden>
+    SLICE_X2Y37          RAMD32 (Hold_ramd32_CLK_WADR0)
+                                                      0.310     1.803    u_tx_fifo/mem_reg_0_15_0_5/RAMB_D1
+  -------------------------------------------------------------------
+                         required time                         -1.803    <hidden>
+                         arrival time                           1.881    <hidden>
+  -------------------------------------------------------------------
+                         slack                                  0.078    <hidden>
+
+Slack (MET) :             0.078ns  (arrival time - required time)
+  Source:                 u_tx_fifo/wr_ptr_reg[0]/C
+                            (rising edge-triggered cell FDRE clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Destination:            u_tx_fifo/mem_reg_0_15_0_5/RAMC/WADR0
+                            (rising edge-triggered cell RAMD32 clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Path Group:             sys_clk_pin
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (sys_clk_pin rise@0.000ns - sys_clk_pin rise@0.000ns)
+  Data Path Delay:        0.402ns  (logic 0.141ns (35.099%)  route 0.261ns (64.901%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.014ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    1.992ns
+    Source Clock Delay      (SCD):    1.479ns
+    Clock Pessimism Removal (CPR):    0.499ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.233     0.233 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.631     0.864    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.026     0.890 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.589     1.479    u_tx_fifo/clk_IBUF_BUFG
+    SLICE_X1Y38          FDRE                                         r  u_tx_fifo/wr_ptr_reg[0]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X1Y38          FDRE (Prop_fdre_C_Q)         0.141     1.620 r  u_tx_fifo/wr_ptr_reg[0]/Q
+                         net (fo=18, routed)          0.261     1.881    u_tx_fifo/mem_reg_0_15_0_5/ADDRD0
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMC/WADR0
+  -------------------------------------------------------------------    -------------------
+
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.421     0.421 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.685     1.106    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029     1.135 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.858     1.992    u_tx_fifo/mem_reg_0_15_0_5/WCLK
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMC/CLK
+                         clock pessimism             -0.499     1.493    <hidden>
+    SLICE_X2Y37          RAMD32 (Hold_ramd32_CLK_WADR0)
+                                                      0.310     1.803    u_tx_fifo/mem_reg_0_15_0_5/RAMC
+  -------------------------------------------------------------------
+                         required time                         -1.803    <hidden>
+                         arrival time                           1.881    <hidden>
+  -------------------------------------------------------------------
+                         slack                                  0.078    <hidden>
+
+Slack (MET) :             0.078ns  (arrival time - required time)
+  Source:                 u_tx_fifo/wr_ptr_reg[0]/C
+                            (rising edge-triggered cell FDRE clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Destination:            u_tx_fifo/mem_reg_0_15_0_5/RAMC_D1/WADR0
+                            (rising edge-triggered cell RAMD32 clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Path Group:             sys_clk_pin
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (sys_clk_pin rise@0.000ns - sys_clk_pin rise@0.000ns)
+  Data Path Delay:        0.402ns  (logic 0.141ns (35.099%)  route 0.261ns (64.901%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.014ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    1.992ns
+    Source Clock Delay      (SCD):    1.479ns
+    Clock Pessimism Removal (CPR):    0.499ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.233     0.233 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.631     0.864    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.026     0.890 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.589     1.479    u_tx_fifo/clk_IBUF_BUFG
+    SLICE_X1Y38          FDRE                                         r  u_tx_fifo/wr_ptr_reg[0]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X1Y38          FDRE (Prop_fdre_C_Q)         0.141     1.620 r  u_tx_fifo/wr_ptr_reg[0]/Q
+                         net (fo=18, routed)          0.261     1.881    u_tx_fifo/mem_reg_0_15_0_5/ADDRD0
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMC_D1/WADR0
+  -------------------------------------------------------------------    -------------------
+
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.421     0.421 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.685     1.106    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029     1.135 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.858     1.992    u_tx_fifo/mem_reg_0_15_0_5/WCLK
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMC_D1/CLK
+                         clock pessimism             -0.499     1.493    <hidden>
+    SLICE_X2Y37          RAMD32 (Hold_ramd32_CLK_WADR0)
+                                                      0.310     1.803    u_tx_fifo/mem_reg_0_15_0_5/RAMC_D1
+  -------------------------------------------------------------------
+                         required time                         -1.803    <hidden>
+                         arrival time                           1.881    <hidden>
+  -------------------------------------------------------------------
+                         slack                                  0.078    <hidden>
+
+Slack (MET) :             0.078ns  (arrival time - required time)
+  Source:                 u_tx_fifo/wr_ptr_reg[0]/C
+                            (rising edge-triggered cell FDRE clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Destination:            u_tx_fifo/mem_reg_0_15_0_5/RAMD/ADR0
+                            (rising edge-triggered cell RAMS32 clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Path Group:             sys_clk_pin
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (sys_clk_pin rise@0.000ns - sys_clk_pin rise@0.000ns)
+  Data Path Delay:        0.402ns  (logic 0.141ns (35.099%)  route 0.261ns (64.901%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.014ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    1.992ns
+    Source Clock Delay      (SCD):    1.479ns
+    Clock Pessimism Removal (CPR):    0.499ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.233     0.233 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.631     0.864    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.026     0.890 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.589     1.479    u_tx_fifo/clk_IBUF_BUFG
+    SLICE_X1Y38          FDRE                                         r  u_tx_fifo/wr_ptr_reg[0]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X1Y38          FDRE (Prop_fdre_C_Q)         0.141     1.620 r  u_tx_fifo/wr_ptr_reg[0]/Q
+                         net (fo=18, routed)          0.261     1.881    u_tx_fifo/mem_reg_0_15_0_5/ADDRD0
+    SLICE_X2Y37          RAMS32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMD/ADR0
+  -------------------------------------------------------------------    -------------------
+
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.421     0.421 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.685     1.106    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029     1.135 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.858     1.992    u_tx_fifo/mem_reg_0_15_0_5/WCLK
+    SLICE_X2Y37          RAMS32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMD/CLK
+                         clock pessimism             -0.499     1.493    <hidden>
+    SLICE_X2Y37          RAMS32 (Hold_rams32_CLK_ADR0)
+                                                      0.310     1.803    u_tx_fifo/mem_reg_0_15_0_5/RAMD
+  -------------------------------------------------------------------
+                         required time                         -1.803    <hidden>
+                         arrival time                           1.881    <hidden>
+  -------------------------------------------------------------------
+                         slack                                  0.078    <hidden>
+
+Slack (MET) :             0.078ns  (arrival time - required time)
+  Source:                 u_tx_fifo/wr_ptr_reg[0]/C
+                            (rising edge-triggered cell FDRE clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Destination:            u_tx_fifo/mem_reg_0_15_0_5/RAMD_D1/ADR0
+                            (rising edge-triggered cell RAMS32 clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Path Group:             sys_clk_pin
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (sys_clk_pin rise@0.000ns - sys_clk_pin rise@0.000ns)
+  Data Path Delay:        0.402ns  (logic 0.141ns (35.099%)  route 0.261ns (64.901%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.014ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    1.992ns
+    Source Clock Delay      (SCD):    1.479ns
+    Clock Pessimism Removal (CPR):    0.499ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.233     0.233 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.631     0.864    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.026     0.890 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.589     1.479    u_tx_fifo/clk_IBUF_BUFG
+    SLICE_X1Y38          FDRE                                         r  u_tx_fifo/wr_ptr_reg[0]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X1Y38          FDRE (Prop_fdre_C_Q)         0.141     1.620 r  u_tx_fifo/wr_ptr_reg[0]/Q
+                         net (fo=18, routed)          0.261     1.881    u_tx_fifo/mem_reg_0_15_0_5/ADDRD0
+    SLICE_X2Y37          RAMS32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMD_D1/ADR0
+  -------------------------------------------------------------------    -------------------
+
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.421     0.421 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.685     1.106    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029     1.135 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.858     1.992    u_tx_fifo/mem_reg_0_15_0_5/WCLK
+    SLICE_X2Y37          RAMS32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMD_D1/CLK
+                         clock pessimism             -0.499     1.493    <hidden>
+    SLICE_X2Y37          RAMS32 (Hold_rams32_CLK_ADR0)
+                                                      0.310     1.803    u_tx_fifo/mem_reg_0_15_0_5/RAMD_D1
+  -------------------------------------------------------------------
+                         required time                         -1.803    <hidden>
+                         arrival time                           1.881    <hidden>
+  -------------------------------------------------------------------
+                         slack                                  0.078    <hidden>
+
+Slack (MET) :             0.085ns  (arrival time - required time)
+  Source:                 u_rx/rx_data_reg[2]/C
+                            (rising edge-triggered cell FDRE clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Destination:            u_tx_fifo/mem_reg_0_15_0_5/RAMB/I
+                            (rising edge-triggered cell RAMD32 clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Path Group:             sys_clk_pin
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (sys_clk_pin rise@0.000ns - sys_clk_pin rise@0.000ns)
+  Data Path Delay:        0.269ns  (logic 0.141ns (52.424%)  route 0.128ns (47.576%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.038ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    1.992ns
+    Source Clock Delay      (SCD):    1.476ns
+    Clock Pessimism Removal (CPR):    0.478ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.233     0.233 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.631     0.864    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.026     0.890 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.586     1.476    u_rx/clk_IBUF_BUFG
+    SLICE_X4Y36          FDRE                                         r  u_rx/rx_data_reg[2]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X4Y36          FDRE (Prop_fdre_C_Q)         0.141     1.617 r  u_rx/rx_data_reg[2]/Q
+                         net (fo=2, routed)           0.128     1.745    u_tx_fifo/mem_reg_0_15_0_5/DIB0
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMB/I
+  -------------------------------------------------------------------    -------------------
+
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.421     0.421 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.685     1.106    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029     1.135 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.858     1.992    u_tx_fifo/mem_reg_0_15_0_5/WCLK
+    SLICE_X2Y37          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_0_5/RAMB/CLK
+                         clock pessimism             -0.478     1.514    <hidden>
+    SLICE_X2Y37          RAMD32 (Hold_ramd32_CLK_I)
+                                                      0.146     1.660    u_tx_fifo/mem_reg_0_15_0_5/RAMB
+  -------------------------------------------------------------------
+                         required time                         -1.660    <hidden>
+                         arrival time                           1.745    <hidden>
+  -------------------------------------------------------------------
+                         slack                                  0.085    <hidden>
+
+Slack (MET) :             0.120ns  (arrival time - required time)
+  Source:                 u_tx_fifo/wr_ptr_reg[3]/C
+                            (rising edge-triggered cell FDRE clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Destination:            u_tx_fifo/mem_reg_0_15_6_7/DP/WADR3
+                            (rising edge-triggered cell RAMD32 clocked by sys_clk_pin  {rise@0.000ns fall@41.660ns period=83.330ns})
+  Path Group:             sys_clk_pin
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (sys_clk_pin rise@0.000ns - sys_clk_pin rise@0.000ns)
+  Data Path Delay:        0.323ns  (logic 0.128ns (39.587%)  route 0.195ns (60.413%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.016ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    1.994ns
+    Source Clock Delay      (SCD):    1.479ns
+    Clock Pessimism Removal (CPR):    0.499ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.233     0.233 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.631     0.864    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.026     0.890 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.589     1.479    u_tx_fifo/clk_IBUF_BUFG
+    SLICE_X1Y38          FDRE                                         r  u_tx_fifo/wr_ptr_reg[3]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X1Y38          FDRE (Prop_fdre_C_Q)         0.128     1.607 r  u_tx_fifo/wr_ptr_reg[3]/Q
+                         net (fo=15, routed)          0.195     1.802    u_tx_fifo/mem_reg_0_15_6_7/A3
+    SLICE_X2Y38          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_6_7/DP/WADR3
+  -------------------------------------------------------------------    -------------------
+
+                         (clock sys_clk_pin rise edge)
+                                                      0.000     0.000 r  <hidden>
+    M9                                                0.000     0.000 r  clk
+                         net (fo=0)                   0.000     0.000    clk
+    M9                   IBUF (Prop_ibuf_I_O)         0.421     0.421 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           0.685     1.106    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029     1.135 r  clk_IBUF_BUFG_inst/O
+                         net (fo=113, routed)         0.860     1.994    u_tx_fifo/mem_reg_0_15_6_7/WCLK
+    SLICE_X2Y38          RAMD32                                       r  u_tx_fifo/mem_reg_0_15_6_7/DP/CLK
+                         clock pessimism             -0.499     1.495    <hidden>
+    SLICE_X2Y38          RAMD32 (Hold_ramd32_CLK_WADR3)
+                                                      0.187     1.682    u_tx_fifo/mem_reg_0_15_6_7/DP
+  -------------------------------------------------------------------
+                         required time                         -1.682    <hidden>
+                         arrival time                           1.802    <hidden>
+  -------------------------------------------------------------------
+                         slack                                  0.120    <hidden>
+
+
+
+
