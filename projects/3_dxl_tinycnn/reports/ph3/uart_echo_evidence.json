@@ -1,0 +1,27 @@
+{
+  "image_echo": {
+    "timestamp_utc": "2026-12-20T05:00:53.532214+00:00",
+    "port": "/dev/ttyUSB1",
+    "baud": 115200,
+    "format": "8N1",
+    "chunk_size": 64,
+    "tx_bytes": 256,
+    "rx_bytes": 256,
+    "mismatches": 0,
+    "tx_sha256": "bdcd45af19604d793b23793ab5c259ad473c66a1a16578a3d7ec2222a444d04d",
+    "rx_sha256": "bdcd45af19604d793b23793ab5c259ad473c66a1a16578a3d7ec2222a444d04d"
+  },
+  "extended": {
+    "timestamp_utc": "2026-12-20T05:01:30.108637+00:00",
+    "port": "/dev/ttyUSB1",
+    "baud": 115200,
+    "format": "8N1",
+    "chunk_size": 64,
+    "tx_bytes": 2048,
+    "rx_bytes": 2048,
+    "mismatches": 0,
+    "tx_sha256": "e34a37ef7799d2101beb5d293bc0db5573d1441a20ddf1ccbf6d1cbf6bc9ca4a",
+    "rx_sha256": "e34a37ef7799d2101beb5d293bc0db5573d1441a20ddf1ccbf6d1cbf6bc9ca4a",
+    "note": "echo only; sha256 fields describe the concatenated TX set"
+  }
+}

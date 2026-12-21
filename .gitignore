@@ -1,5 +1,6 @@
 # Personal Notes
 PersonalNotes/
+private/
 
 # Local tools and external installations
 local_tools/
@@ -40,3 +41,4 @@ Thumbs.db
 # Editor
 .vscode/
 .idea/
+

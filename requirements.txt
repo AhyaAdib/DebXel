@@ -5,4 +5,7 @@ matplotlib
 pillow
 pandas
 pyserial
+ipywidgets
 jupyterlab
+jupyterlab-widgets
+widgetsnbextension
