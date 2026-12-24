@@ -1,12 +1,8 @@
 `timescale 1ns / 1ps
-
 `include "dxl_tinycnn_config.vh"
 
 
-// ============================================================
 // Parameterized test case
-// ============================================================
-
 module tb_conv_line_buffer_case #(
     parameter integer IMG_WIDTH     = 5,
     parameter integer IMG_HEIGHT    = 4,
@@ -19,34 +15,21 @@ module tb_conv_line_buffer_case #(
 )(
     output reg done
 );
-
-    // --------------------------------------------------------
     // Derived parameters
-    // --------------------------------------------------------
-
     localparam integer X_BITS =
         (IMG_WIDTH > 1) ? $clog2(IMG_WIDTH) : 1;
-
     localparam integer Y_BITS =
         (IMG_HEIGHT > 1) ? $clog2(IMG_HEIGHT) : 1;
-
     localparam integer OUTPUT_WIDTH =
         ((IMG_WIDTH - KERNEL_WIDTH) / STRIDE) + 1;
-
     localparam integer OUTPUT_HEIGHT =
         ((IMG_HEIGHT - KERNEL_HEIGHT) / STRIDE) + 1;
-
     localparam integer WINDOWS_PER_FRAME =
         OUTPUT_WIDTH * OUTPUT_HEIGHT;
-
     localparam integer TOTAL_WINDOWS =
         WINDOWS_PER_FRAME * NUM_FRAMES;
 
-
-    // --------------------------------------------------------
     // DUT signals
-    // --------------------------------------------------------
-
     reg clk;
     reg rst;
 
@@ -64,11 +47,7 @@ module tb_conv_line_buffer_case #(
     wire [X_BITS-1:0] out_x;
     wire [Y_BITS-1:0] out_y;
 
-
-    // --------------------------------------------------------
     // Scoreboard variables
-    // --------------------------------------------------------
-
     integer received_count;
     integer frame_window_idx;
 
@@ -82,30 +61,20 @@ module tb_conv_line_buffer_case #(
     reg [PIXEL_BITS-1:0] expected_pixel;
     reg [PIXEL_BITS-1:0] actual_pixel;
 
-
-    // --------------------------------------------------------
     // Backpressure variables
-    // --------------------------------------------------------
-
     integer cycle_count;
-
     reg previous_stall;
-
     reg [
         (KERNEL_WIDTH * KERNEL_HEIGHT * PIXEL_BITS)-1:0
     ] previous_window;
-
     reg [X_BITS-1:0] previous_x;
     reg [Y_BITS-1:0] previous_y;
 
 
-    // --------------------------------------------------------
     // Pixel generation
     //
     // Each frame has different pixel values.
     // This helps detect stale data between frames.
-    // --------------------------------------------------------
-
     function [PIXEL_BITS-1:0] pixel_value;
         input integer frame_idx;
         input integer x;
@@ -124,22 +93,14 @@ module tb_conv_line_buffer_case #(
     endfunction
 
 
-    // --------------------------------------------------------
     // Clock generation
-    // 10 ns period = 100 MHz simulation clock
-    // --------------------------------------------------------
-
     initial begin
         clk = 1'b0;
     end
 
     always #5 clk = ~clk;
 
-
-    // --------------------------------------------------------
     // DUT instantiation
-    // --------------------------------------------------------
-
     conv_line_buffer #(
         .IMG_WIDTH     (IMG_WIDTH),
         .IMG_HEIGHT    (IMG_HEIGHT),
@@ -164,13 +125,9 @@ module tb_conv_line_buffer_case #(
     );
 
 
-    // --------------------------------------------------------
     // Input driver
-    //
     // Drives one pixel using ready/valid handshake.
     // Input is held stable until a rising-edge handshake.
-    // --------------------------------------------------------
-
     task send_pixel;
         input integer frame_idx;
         input integer x;
@@ -198,36 +155,26 @@ module tb_conv_line_buffer_case #(
     endtask
 
 
-    // --------------------------------------------------------
     // Output scoreboard
-    //
     // Checks:
     // 1. Output stability during backpressure.
     // 2. Output coordinates.
     // 3. Output window pixel values.
     // 4. Unexpected extra output windows.
-    //
     // Window packing convention:
     // Pixel (row, column) is located at:
     // ((row * KERNEL_WIDTH + column) * PIXEL_BITS)
-    //
     // The first pixel is stored in the least-significant bits.
-    // --------------------------------------------------------
 
     always @(posedge clk) begin
 
         if (rst) begin
             previous_stall = 1'b0;
         end
-
         else begin
 
-            // -----------------------------------------------
             // Check output stability after a stalled cycle
-            // -----------------------------------------------
-
             if (previous_stall) begin
-
                 if (out_valid !== 1'b1) begin
                     $display(
                         "TC%02d FAIL: out_valid dropped during stall",
@@ -235,7 +182,6 @@ module tb_conv_line_buffer_case #(
                     );
                     $fatal(1);
                 end
-
                 if (
                     (out_window !== previous_window) ||
                     (out_x      !== previous_x)      ||
@@ -248,12 +194,7 @@ module tb_conv_line_buffer_case #(
                     $fatal(1);
                 end
             end
-
-
-            // -----------------------------------------------
             // Remember current stalled output
-            // -----------------------------------------------
-
             previous_stall = (out_valid === 1'b1) &&
                              (out_ready === 1'b0);
 
@@ -262,17 +203,11 @@ module tb_conv_line_buffer_case #(
                 previous_x      = out_x;
                 previous_y      = out_y;
             end
-
-
-            // -----------------------------------------------
             // Check accepted output window
-            // -----------------------------------------------
-
             if (
                 (out_valid === 1'b1) &&
                 (out_ready === 1'b1)
             ) begin
-
                 // Check for unexpected extra output.
                 if (received_count >= TOTAL_WINDOWS) begin
                     $display(
@@ -281,24 +216,14 @@ module tb_conv_line_buffer_case #(
                     );
                     $fatal(1);
                 end
-
-
                 // Determine expected frame and window index.
                 expected_frame = received_count / WINDOWS_PER_FRAME;
-
                 frame_window_idx =
                     received_count % WINDOWS_PER_FRAME;
-
-
                 // Convert linear window index into coordinates.
                 expected_x = frame_window_idx % OUTPUT_WIDTH;
                 expected_y = frame_window_idx / OUTPUT_WIDTH;
-
-
-                // -------------------------------------------
                 // Coordinate checking
-                // -------------------------------------------
-
                 if (
                     (out_x !== expected_x) ||
                     (out_y !== expected_y)
@@ -324,27 +249,18 @@ module tb_conv_line_buffer_case #(
                     );
                     $fatal(1);
                 end
-
-
-                // -------------------------------------------
                 // Window pixel checking
-                // -------------------------------------------
-
                 for (r = 0; r < KERNEL_HEIGHT; r = r + 1) begin
-
                     for (c = 0; c < KERNEL_WIDTH; c = c + 1) begin
-
                         expected_pixel = pixel_value(
                             expected_frame,
                             (expected_x * STRIDE) + c,
                             (expected_y * STRIDE) + r
                         );
-
                         actual_pixel = out_window[
                             ((r * KERNEL_WIDTH + c) * PIXEL_BITS)
                             +: PIXEL_BITS
                         ];
-
                         if (actual_pixel !== expected_pixel) begin
                             $display(
                                 "TC%02d FAIL: pixel mismatch",
@@ -376,10 +292,8 @@ module tb_conv_line_buffer_case #(
                     end
                 end
 
-
                 // All checks passed for this window.
                 received_count = received_count + 1;
-
                 $display(
                     "TC%02d PASS: Frame=%0d Window=%0d x=%0d y=%0d",
                     TEST_ID,
@@ -388,32 +302,24 @@ module tb_conv_line_buffer_case #(
                     expected_x,
                     expected_y
                 );
-
             end
         end
     end
 
-
-    // --------------------------------------------------------
     // Backpressure generation
     //
     // Ready is periodically deasserted to test output stalls.
     // Pattern:
     // cycle_count modulo 5 = 1 or 2 -> not ready
     // Otherwise                         -> ready
-    // --------------------------------------------------------
-
     always @(negedge clk) begin
-
         if (rst) begin
             cycle_count = 0;
             out_ready   = 1'b0;
         end
 
         else begin
-
             cycle_count = cycle_count + 1;
-
             if (
                 (cycle_count % 5 == 1) ||
                 (cycle_count % 5 == 2)
@@ -424,21 +330,16 @@ module tb_conv_line_buffer_case #(
             else begin
                 out_ready = 1'b1;
             end
-
         end
     end
 
 
-    // --------------------------------------------------------
     // Test sequence
-    // --------------------------------------------------------
-
     integer f;
     integer y;
     integer x;
 
     initial begin
-
         // Initialize testbench signals.
         rst          = 1'b1;
         in_valid     = 1'b0;
@@ -458,11 +359,7 @@ module tb_conv_line_buffer_case #(
 
         done = 1'b0;
 
-
-        // -----------------------------------------------
         // Parameter validation
-        // -----------------------------------------------
-
         if (STRIDE <= 0) begin
             $display("TC%02d FAIL: STRIDE must be positive", TEST_ID);
             $fatal(1);
@@ -507,24 +404,16 @@ module tb_conv_line_buffer_case #(
         $display("Windows     : %0d", TOTAL_WINDOWS);
         $display("==============================================");
 
-
-        // -----------------------------------------------
         // Apply reset
-        // -----------------------------------------------
-
         repeat (3) @(posedge clk);
 
         @(negedge clk);
         rst = 1'b0;
 
-
-        // -----------------------------------------------
         // Send all image frames
         //
         // Raster order:
         // Frame -> Row -> Column
-        // -----------------------------------------------
-
         for (f = 0; f < NUM_FRAMES; f = f + 1) begin
 
             $display(
@@ -543,24 +432,15 @@ module tb_conv_line_buffer_case #(
             end
         end
 
-
-        // -----------------------------------------------
         // Wait for all expected output windows
-        // -----------------------------------------------
-
         wait (received_count == TOTAL_WINDOWS);
-
 
         // Allow additional cycles to detect extra outputs.
         repeat (5) @(posedge clk);
 
         #1;
 
-
-        // -----------------------------------------------
         // Final count verification
-        // -----------------------------------------------
-
         if (received_count != TOTAL_WINDOWS) begin
             $display(
                 "TC%02d FAIL: output count mismatch",
@@ -588,12 +468,7 @@ module tb_conv_line_buffer_case #(
 
 endmodule
 
-
-
-// ============================================================
 // Top-level testbench
-// ============================================================
-
 module tb_conv_line_buffer;
 
     wire done_tc01;
@@ -602,11 +477,7 @@ module tb_conv_line_buffer;
     wire done_tc04;
     wire done_tc05;
 
-
-    // --------------------------------------------------------
     // TC01: Standard 3x2 kernel, stride 1
-    // --------------------------------------------------------
-
     tb_conv_line_buffer_case #(
         .IMG_WIDTH     (5),
         .IMG_HEIGHT    (4),
@@ -620,11 +491,7 @@ module tb_conv_line_buffer;
         .done(done_tc01)
     );
 
-
-    // --------------------------------------------------------
     // TC02: Rectangular 2x3 kernel, stride 2
-    // --------------------------------------------------------
-
     tb_conv_line_buffer_case #(
         .IMG_WIDTH     (6),
         .IMG_HEIGHT    (5),
@@ -638,11 +505,7 @@ module tb_conv_line_buffer;
         .done(done_tc02)
     );
 
-
-    // --------------------------------------------------------
     // TC03: 1x1 kernel
-    // --------------------------------------------------------
-
     tb_conv_line_buffer_case #(
         .IMG_WIDTH     (4),
         .IMG_HEIGHT    (3),
@@ -656,11 +519,7 @@ module tb_conv_line_buffer;
         .done(done_tc03)
     );
 
-
-    // --------------------------------------------------------
     // TC04: Horizontal 3x1 kernel
-    // --------------------------------------------------------
-
     tb_conv_line_buffer_case #(
         .IMG_WIDTH     (5),
         .IMG_HEIGHT    (3),
@@ -674,11 +533,7 @@ module tb_conv_line_buffer;
         .done(done_tc04)
     );
 
-
-    // --------------------------------------------------------
     // TC05: Vertical 1x2 kernel, stride 2
-    // --------------------------------------------------------
-
     tb_conv_line_buffer_case #(
         .IMG_WIDTH     (5),
         .IMG_HEIGHT    (4),
@@ -692,15 +547,10 @@ module tb_conv_line_buffer;
         .done(done_tc05)
     );
 
-
-    // --------------------------------------------------------
     // Global timeout
-    // --------------------------------------------------------
-
     initial begin
 
         #1000000;
-
         $display("");
         $display("GLOBAL FAIL: simulation timeout");
 
@@ -709,10 +559,7 @@ module tb_conv_line_buffer;
     end
 
 
-    // --------------------------------------------------------
     // Wait for all test cases
-    // --------------------------------------------------------
-
     localparam integer EXPECTED_TOTAL_WINDOWS =
         (3 * 3 * 2) +   // TC01: (5-3+1)*(4-2+1)*2 = 3*3*2 = 18
         (3 * 2 * 2) +   // TC02: ((6-2)/2+1)*((5-3)/2+1)*2 = 3*2*2 = 12
@@ -738,7 +585,5 @@ module tb_conv_line_buffer;
         $display("==============================================");
 
         $finish;
-
     end
-
 endmodule

@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 `include "dxl_tinycnn_config.vh"
 
 module conv_line_buffer #(
