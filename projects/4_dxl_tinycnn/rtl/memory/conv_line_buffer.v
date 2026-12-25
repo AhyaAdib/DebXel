@@ -61,11 +61,12 @@ module conv_line_buffer #(
     always @(posedge clk) begin
 
         if (rst) begin
-            pixel_x  <= 0;
-            pixel_y  <= 0;
+            pixel_x   <= {X_BITS{1'b0}};
+            pixel_y   <= {Y_BITS{1'b0}};
 
-            out_x    <= 0;
-            out_y    <= 0;
+            out_x     <= {X_BITS{1'b0}};
+            out_y     <= {Y_BITS{1'b0}};
+            out_window <= {(KERNEL_WIDTH * KERNEL_HEIGHT * PIXEL_BITS){1'b0}};
 
             out_valid <= 1'b0;
         end
