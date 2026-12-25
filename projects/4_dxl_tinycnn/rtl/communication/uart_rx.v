@@ -2,6 +2,7 @@ module uart_rx #(
     parameter integer CLKS_PER_BIT = 104
 )(
     input  wire       clk,
+    input  wire       rst,
     input  wire       rx_serial,
     output reg [7:0]  rx_data,
     output reg        rx_valid
@@ -23,8 +24,8 @@ module uart_rx #(
 
     initial begin
         state       = IDLE;
-        clock_count = 0;
-        bit_index   = 0;
+        clock_count = 16'd0;
+        bit_index   = 3'd0;
         rx_data     = 8'h00;
         rx_valid    = 1'b0;
 
@@ -33,67 +34,78 @@ module uart_rx #(
     end
 
     always @(posedge clk) begin
+        // Keep the 2-FF synchronizer on the idle-high line level.
         rx_meta <= rx_serial;
         rx_sync <= rx_meta;
 
-        rx_valid <= 1'b0;
+        if (rst) begin
+            state       <= IDLE;
+            clock_count <= 16'd0;
+            bit_index   <= 3'd0;
+            rx_data     <= 8'h00;
+            rx_valid    <= 1'b0;
+            rx_meta     <= 1'b1;
+            rx_sync     <= 1'b1;
+        end else begin
+            rx_valid <= 1'b0;
 
-        case (state)
-            IDLE: begin
-                clock_count <= 0;
+            case (state)
+                IDLE: begin
+                    clock_count <= 16'd0;
 
-                if (rx_sync == 1'b0) begin
-                    clock_count <= HALF_BIT - 1;
-                    state       <= START;
-                end
-            end
-
-            START: begin
-                if (clock_count == 0) begin
                     if (rx_sync == 1'b0) begin
-                        clock_count <= CLKS_PER_BIT - 1;
-                        bit_index   <= 0;
-                        state       <= DATA;
+                        clock_count <= HALF_BIT - 1;
+                        state       <= START;
+                    end
+                end
+
+                START: begin
+                    if (clock_count == 16'd0) begin
+                        if (rx_sync == 1'b0) begin
+                            clock_count <= CLKS_PER_BIT - 1;
+                            bit_index   <= 3'd0;
+                            state       <= DATA;
+                        end else begin
+                            state <= IDLE;
+                        end
                     end else begin
+                        clock_count <= clock_count - 16'd1;
+                    end
+                end
+
+                DATA: begin
+                    if (clock_count == 16'd0) begin
+                        rx_data[bit_index] <= rx_sync;
+                        clock_count        <= CLKS_PER_BIT - 1;
+
+                        if (bit_index == 3'd7) begin
+                            state <= STOP;
+                        end else begin
+                            bit_index <= bit_index + 3'd1;
+                        end
+                    end else begin
+                        clock_count <= clock_count - 16'd1;
+                    end
+                end
+
+                STOP: begin
+                    if (clock_count == 16'd0) begin
+                        if (rx_sync == 1'b1) begin
+                            rx_valid <= 1'b1;
+                        end
+
                         state <= IDLE;
-                    end
-                end else begin
-                    clock_count <= clock_count - 1'b1;
-                end
-            end
-
-            DATA: begin
-                if (clock_count == 0) begin
-                    rx_data[bit_index] <= rx_sync;
-                    clock_count        <= CLKS_PER_BIT - 1;
-
-                    if (bit_index == 3'd7) begin
-                        state <= STOP;
                     end else begin
-                        bit_index <= bit_index + 1'b1;
+                        clock_count <= clock_count - 16'd1;
                     end
-                end else begin
-                    clock_count <= clock_count - 1'b1;
                 end
-            end
 
-            STOP: begin
-                if (clock_count == 0) begin
-                    if (rx_sync == 1'b1) begin
-                        rx_valid <= 1'b1;
-                    end
-
-                    state <= IDLE;
-                end else begin
-                    clock_count <= clock_count - 1'b1;
+                default: begin
+                    state       <= IDLE;
+                    clock_count <= 16'd0;
                 end
-            end
-
-            default: begin
-                state       <= IDLE;
-                clock_count <= 0;
-            end
-        endcase
+            endcase
+        end
     end
 
 endmodule

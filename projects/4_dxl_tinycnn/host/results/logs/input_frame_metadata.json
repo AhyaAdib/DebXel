@@ -1,0 +1,26 @@
+{
+  "created_utc": "2026-12-26T07:57:07Z",
+  "source_image": "/mnt/d/DebXel/projects/4_dxl_tinycnn/host/images/sample.png",
+  "synthetic_input": false,
+  "shape_hw": [
+    32,
+    32
+  ],
+  "dtype": "uint8",
+  "serialization": "row_major",
+  "byte_count": 1024,
+  "sha256": "8d312d84b9bdc30b6bb7406952cd73a501cca78813ae6bc107ad35d1d4fa62c8",
+  "configuration": {
+    "image_width": 32,
+    "image_height": 32,
+    "pixel_bits": 8,
+    "kernel_width": 3,
+    "kernel_height": 3,
+    "stride": 1,
+    "coefficient_bits": 8,
+    "accumulator_bits": 32,
+    "output_width": 30,
+    "output_height": 30,
+    "output_pixels": 900
+  }
+}

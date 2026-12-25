@@ -45,6 +45,7 @@ module dxl_uart_cnn_top #(
         .CLKS_PER_BIT(CLKS_PER_BIT)
     ) u_uart_rx (
         .clk       (clk),
+        .rst       (rst),
         .rx_serial (uart_rx),
         .rx_data   (rx_data),
         .rx_valid  (rx_valid)
@@ -216,6 +217,7 @@ module dxl_uart_cnn_top #(
         .CLKS_PER_BIT(CLKS_PER_BIT)
     ) u_uart_tx (
         .clk       (clk),
+        .rst       (rst),
         .tx_start  (tx_start),
         .tx_data   (tx_data),
         .tx_serial (uart_tx),

@@ -1,0 +1,51 @@
+{
+  "created_utc": "2026-12-26T07:48:54Z",
+  "configuration": {
+    "image_width": 32,
+    "image_height": 32,
+    "pixel_bits": 8,
+    "kernel_width": 3,
+    "kernel_height": 3,
+    "stride": 1,
+    "coefficient_bits": 8,
+    "accumulator_bits": 32,
+    "output_width": 30,
+    "output_height": 30,
+    "output_pixels": 900
+  },
+  "coefficient_kernel": [
+    [
+      -1,
+      0,
+      1
+    ],
+    [
+      -2,
+      0,
+      2
+    ],
+    [
+      -1,
+      0,
+      1
+    ]
+  ],
+  "coefficient_source_is_smoke_test": true,
+  "arithmetic": {
+    "pixel": "unsigned",
+    "coefficient": "signed",
+    "accumulator_bits": 32,
+    "overflow": "mathematical sum outside signed accumulator range",
+    "result": "two's-complement wrap to accumulator width"
+  },
+  "output_shape_hw": [
+    30,
+    30
+  ],
+  "output_count": 900,
+  "overflow_count": 0,
+  "input_sha256": "8d312d84b9bdc30b6bb7406952cd73a501cca78813ae6bc107ad35d1d4fa62c8",
+  "tap_order": "row-major",
+  "padding": "valid",
+  "stride": 1
+}
