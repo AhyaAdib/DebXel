@@ -1,19 +1,26 @@
 {
-  "created_utc": "2026-12-26T07:48:54Z",
+  "created_utc": "2026-12-26T10:16:23+00:00",
+  "config_sha256": "f09a88218039e4b923cc05061ac430f792da3386f1e808a18484deb8deb9ac1a",
+  "input_sha256": "2d3c85a39e2cfcc5124092a74206e42c08a1b840e85c683f0b9168c81f34ae4b",
   "configuration": {
-    "image_width": 32,
-    "image_height": 32,
+    "profile": "extended",
+    "image_width": 64,
+    "image_height": 64,
     "pixel_bits": 8,
     "kernel_width": 3,
     "kernel_height": 3,
     "stride": 1,
+    "padding": 0,
     "coefficient_bits": 8,
     "accumulator_bits": 32,
-    "output_width": 30,
-    "output_height": 30,
-    "output_pixels": 900
+    "output_bits": 32,
+    "output_width": 62,
+    "output_height": 62,
+    "output_pixels": 3844,
+    "input_bytes": 4096,
+    "output_bytes": 15376
   },
-  "coefficient_kernel": [
+  "kernel": [
     [
       -1,
       0,
@@ -30,22 +37,6 @@
       1
     ]
   ],
-  "coefficient_source_is_smoke_test": true,
-  "arithmetic": {
-    "pixel": "unsigned",
-    "coefficient": "signed",
-    "accumulator_bits": 32,
-    "overflow": "mathematical sum outside signed accumulator range",
-    "result": "two's-complement wrap to accumulator width"
-  },
-  "output_shape_hw": [
-    30,
-    30
-  ],
-  "output_count": 900,
-  "overflow_count": 0,
-  "input_sha256": "8d312d84b9bdc30b6bb7406952cd73a501cca78813ae6bc107ad35d1d4fa62c8",
-  "tap_order": "row-major",
-  "padding": "valid",
-  "stride": 1
+  "output_count": 3844,
+  "overflow_count": 0
 }
