@@ -1,0 +1,12 @@
+{
+  "created_utc": "2026-12-26T10:16:13+00:00",
+  "source_image": "host/images/sample.png",
+  "shape_hw": [
+    64,
+    64
+  ],
+  "serialization": "row_major",
+  "byte_count": 4096,
+  "sha256": "2d3c85a39e2cfcc5124092a74206e42c08a1b840e85c683f0b9168c81f34ae4b",
+  "config_sha256": "f09a88218039e4b923cc05061ac430f792da3386f1e808a18484deb8deb9ac1a"
+}

@@ -1,0 +1,44 @@
+{
+  "timestamp_utc": "2026-12-26T10:17:28+00:00",
+  "mode": "hardware",
+  "status": "PASS",
+  "config_sha256": "f09a88218039e4b923cc05061ac430f792da3386f1e808a18484deb8deb9ac1a",
+  "input_sha256": "2d3c85a39e2cfcc5124092a74206e42c08a1b840e85c683f0b9168c81f34ae4b",
+  "output_sha256": "a384e714518cad161ec65d89070cc587e492048c1bf6a1e7ce38a2560dd15a2b",
+  "configuration": {
+    "profile": "extended",
+    "image_width": 64,
+    "image_height": 64,
+    "pixel_bits": 8,
+    "kernel_width": 3,
+    "kernel_height": 3,
+    "stride": 1,
+    "padding": 0,
+    "coefficient_bits": 8,
+    "accumulator_bits": 32,
+    "output_bits": 32,
+    "output_width": 62,
+    "output_height": 62,
+    "output_pixels": 3844,
+    "input_bytes": 4096,
+    "output_bytes": 15376
+  },
+  "verification": {
+    "total_outputs": 3844,
+    "mismatches": 0,
+    "max_absolute_error": 0,
+    "mean_absolute_error": 0.0,
+    "rmse": 0.0,
+    "exact_match": true
+  },
+  "timing_seconds": {
+    "tx": 0.36030667599698063,
+    "turnaround": 0.012409447001118679,
+    "rx": 1.3280536309976014,
+    "total": 1.7007697539957007
+  },
+  "theoretical_seconds": {
+    "tx": 0.35555555555555557,
+    "rx": 1.3325866666666666
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "created_utc": "2026-12-26T10:16:23+00:00",
+  "config_sha256": "f09a88218039e4b923cc05061ac430f792da3386f1e808a18484deb8deb9ac1a",
+  "input_sha256": "2d3c85a39e2cfcc5124092a74206e42c08a1b840e85c683f0b9168c81f34ae4b",
+  "configuration": {
+    "profile": "extended",
+    "image_width": 64,
+    "image_height": 64,
+    "pixel_bits": 8,
+    "kernel_width": 3,
+    "kernel_height": 3,
+    "stride": 1,
+    "padding": 0,
+    "coefficient_bits": 8,
+    "accumulator_bits": 32,
+    "output_bits": 32,
+    "output_width": 62,
+    "output_height": 62,
+    "output_pixels": 3844,
+    "input_bytes": 4096,
+    "output_bytes": 15376
+  },
+  "kernel": [
+    [
+      -1,
+      0,
+      1
+    ],
+    [
+      -2,
+      0,
+      2
+    ],
+    [
+      -1,
+      0,
+      1
+    ]
+  ],
+  "output_count": 3844,
+  "overflow_count": 0
+}
