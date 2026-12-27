@@ -1,0 +1,115 @@
+{
+  "variant": "L 16-32-32-64",
+  "test_accuracy": 0.807,
+  "test_loss": 0.538273295879364,
+  "best_epoch": 52,
+  "best_val_acc": 0.819,
+  "seconds": 164.2,
+  "confusion_matrix": [
+    [
+      781,
+      113,
+      81,
+      25
+    ],
+    [
+      180,
+      753,
+      44,
+      23
+    ],
+    [
+      101,
+      25,
+      845,
+      29
+    ],
+    [
+      58,
+      44,
+      49,
+      849
+    ]
+  ],
+  "layers": [
+    {
+      "name": "conv1",
+      "type": "conv2d",
+      "in_channels": 1,
+      "out_channels": 16,
+      "kernel_h": 3,
+      "kernel_w": 3,
+      "stride": 1,
+      "padding": 1,
+      "use_bias": true,
+      "activation": "relu",
+      "pooling": {
+        "type": "max",
+        "kernel_h": 2,
+        "kernel_w": 2,
+        "stride": 2
+      }
+    },
+    {
+      "name": "conv2",
+      "type": "conv2d",
+      "in_channels": 16,
+      "out_channels": 32,
+      "kernel_h": 3,
+      "kernel_w": 3,
+      "stride": 1,
+      "padding": 1,
+      "use_bias": true,
+      "activation": "relu",
+      "pooling": {
+        "type": "max",
+        "kernel_h": 2,
+        "kernel_w": 2,
+        "stride": 2
+      }
+    },
+    {
+      "name": "conv3",
+      "type": "conv2d",
+      "in_channels": 32,
+      "out_channels": 32,
+      "kernel_h": 3,
+      "kernel_w": 3,
+      "stride": 1,
+      "padding": 1,
+      "use_bias": true,
+      "activation": "relu",
+      "pooling": {
+        "type": "max",
+        "kernel_h": 2,
+        "kernel_w": 2,
+        "stride": 2
+      }
+    },
+    {
+      "name": "conv4",
+      "type": "conv2d",
+      "in_channels": 32,
+      "out_channels": 64,
+      "kernel_h": 3,
+      "kernel_w": 3,
+      "stride": 1,
+      "padding": 1,
+      "use_bias": true,
+      "activation": "relu",
+      "pooling": {
+        "type": "max",
+        "kernel_h": 2,
+        "kernel_w": 2,
+        "stride": 2
+      }
+    },
+    {
+      "name": "classifier",
+      "type": "fully_connected",
+      "out_features": 4,
+      "use_bias": true,
+      "activation": "none"
+    }
+  ]
+}

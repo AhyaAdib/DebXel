@@ -1,4 +1,3 @@
-
 {
   "hardware": {
     "board": "Cmod_S7_25",
@@ -6,34 +5,46 @@
     "clock_hz": 12000000,
     "uart_baud": 115200
   },
-
   "image": {
-    "active_profile": "extended",
+    "active_profile": "lsi_level2_3",
     "profiles": {
-      "test": { "width": 16, "height": 16 },
-      "lsi_level0": { "width": 3, "height": 3 },
-      "lsi_level2_3": { "width": 32, "height": 32 },
-      "extended": { "width": 64, "height": 64 }
+      "test": {
+        "width": 16,
+        "height": 16
+      },
+      "lsi_level0": {
+        "width": 3,
+        "height": 3
+      },
+      "lsi_level2_3": {
+        "width": 32,
+        "height": 32
+      },
+      "extended": {
+        "width": 64,
+        "height": 64
+      }
     },
-    "input_width": 64,
-    "input_height": 64,
-    "input_channels": 1,
-    "color_mode": "grayscale",
+    "input_width": 32,
+    "input_height": 32,
+    "input_channels": 3,
+    "color_mode": "rgb",
     "pixel_bits": 8,
     "pixel_signed": false,
-    "pixel_range": [0, 255],
+    "pixel_range": [
+      0,
+      255
+    ],
     "normalization": "uint8_0_255",
     "resize_method": "bilinear",
     "flatten_order": "row_major",
     "input_path": "host/images/sample.png"
   },
-
   "arithmetic": {
     "rounding": "round_to_nearest",
     "overflow": "saturate",
     "activation": "per_layer"
   },
-
   "memory": {
     "architecture": "feature_map_buffers",
     "full_frame_buffer": true,
@@ -47,7 +58,6 @@
     "bias_storage": "distributed_or_register",
     "output_storage": "separate"
   },
-
   "compute": {
     "architecture": "reusable_sequential_mac",
     "parallel_multipliers": 1,
@@ -56,14 +66,12 @@
     "supports_multichannel": true,
     "supports_multiple_layers": true
   },
-
   "control": {
     "architecture": "hierarchical_fsm",
     "interface": "valid_ready",
     "synchronous_reset": true,
     "layer_scheduler": true
   },
-
   "transport": {
     "protocol": "uart",
     "mode": "packet",
@@ -79,7 +87,6 @@
     "write_timeout": 3.0,
     "chunk_size": 64
   },
-
   "communication": {
     "packet_protocol": true,
     "image_transfer": true,
@@ -101,7 +108,6 @@
       "error": 5
     }
   },
-
   "model": {
     "name": "dxl_tinycnn_classifier",
     "architecture": "configurable_cnn",
@@ -117,7 +123,6 @@
     "weights_path": "host/model/weights",
     "manifest_path": "host/model/model_manifest.json"
   },
-
   "quantization": {
     "input_bits": 8,
     "input_signed": false,
@@ -133,27 +138,21 @@
     "rounding": "round_to_nearest",
     "overflow": "saturate"
   },
-
   "cnn": {
     "data_layout": "HWC",
     "weight_layout": "OHWI",
-
     "layers": [
       {
         "name": "conv1",
         "type": "conv2d",
-
-        "in_channels": 1,
-        "out_channels": 4,
-
+        "in_channels": 3,
+        "out_channels": 16,
         "kernel_h": 3,
         "kernel_w": 3,
         "stride": 1,
         "padding": 1,
-
         "use_bias": true,
         "activation": "relu",
-
         "pooling": {
           "type": "max",
           "kernel_h": 2,
@@ -161,22 +160,17 @@
           "stride": 2
         }
       },
-
       {
         "name": "conv2",
         "type": "conv2d",
-
-        "in_channels": 4,
-        "out_channels": 8,
-
+        "in_channels": 16,
+        "out_channels": 32,
         "kernel_h": 3,
         "kernel_w": 3,
         "stride": 1,
         "padding": 1,
-
         "use_bias": true,
         "activation": "relu",
-
         "pooling": {
           "type": "max",
           "kernel_h": 2,
@@ -184,19 +178,51 @@
           "stride": 2
         }
       },
-
+      {
+        "name": "conv3",
+        "type": "conv2d",
+        "in_channels": 32,
+        "out_channels": 32,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      },
+      {
+        "name": "conv4",
+        "type": "conv2d",
+        "in_channels": 32,
+        "out_channels": 64,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      },
       {
         "name": "classifier",
         "type": "fully_connected",
-
         "out_features": 4,
-
         "use_bias": true,
         "activation": "none"
       }
     ]
   },
-
   "execution": {
     "mode": "fpga_cnn_inference",
     "generate_visualizations": true,
@@ -206,7 +232,6 @@
     "compare_intermediate_layers": true,
     "compare_final_prediction": true
   },
-
   "verification": {
     "software_reference": true,
     "golden_vectors": true,

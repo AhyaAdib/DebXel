@@ -1,0 +1,230 @@
+{
+  "model": "dxl_tinycnn_classifier",
+  "config_sha256": "4aa057a5738ebec247f6a640a18e858a232159d635327806198d55d133fd24c7",
+  "class_names": [
+    "cat",
+    "dog",
+    "deer",
+    "horse"
+  ],
+  "input": {
+    "shape_hwc": [
+      32,
+      32,
+      3
+    ],
+    "dtype": "uint8",
+    "fractional_bits": 7,
+    "preprocessing": "PIL RGB, then bilinear resize"
+  },
+  "quantization": {
+    "input_bits": 8,
+    "input_signed": false,
+    "weight_bits": 8,
+    "weight_signed": true,
+    "bias_bits": 32,
+    "bias_signed": true,
+    "activation_bits": 16,
+    "activation_signed": true,
+    "accumulator_bits": 32,
+    "accumulator_signed": true,
+    "fractional_bits": 7,
+    "rounding": "round_to_nearest",
+    "overflow": "saturate",
+    "bias_fractional_bits": 14,
+    "rounding_rule": "(acc + 2^(f-1)) >> f"
+  },
+  "metrics": {
+    "fp32_test_accuracy": 0.8035,
+    "int_test_accuracy": 0.80325
+  },
+  "layers": [
+    {
+      "name": "conv1",
+      "type": "conv2d",
+      "activation": "relu",
+      "weight_layout": "OHWI",
+      "weight_shape": [
+        16,
+        3,
+        3,
+        3
+      ],
+      "bias_shape": [
+        16
+      ],
+      "spec": {
+        "name": "conv1",
+        "type": "conv2d",
+        "in_channels": 3,
+        "out_channels": 16,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      },
+      "parameter_count": 448,
+      "files": {
+        "conv1_weight.npy": "55cee2d7a61e5dea2ec63fb072ba68f77dd658ed226c295dfdfe2df6db06d1f5",
+        "conv1_weight.hex": "31bb5a477e43df76a55d91f78709930320a12f8385c6c1362c4a4c5157a11d4d",
+        "conv1_bias.npy": "1087cc7444e5a96f11bcf38ef10705cea84236b106e27884cba8efa81ab3bc33",
+        "conv1_bias.hex": "0fd3933a95cd58c7c6d4b643a1d1d5ab8fa6f4a7e205581eb070d2c7d1fd84f2"
+      }
+    },
+    {
+      "name": "conv2",
+      "type": "conv2d",
+      "activation": "relu",
+      "weight_layout": "OHWI",
+      "weight_shape": [
+        32,
+        3,
+        3,
+        16
+      ],
+      "bias_shape": [
+        32
+      ],
+      "spec": {
+        "name": "conv2",
+        "type": "conv2d",
+        "in_channels": 16,
+        "out_channels": 32,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      },
+      "parameter_count": 4640,
+      "files": {
+        "conv2_weight.npy": "aa5f1043ff1ba5479f39031e8c016bc800f9778d4f847204db975c8ff974a240",
+        "conv2_weight.hex": "605754a4a09067d2c2a08f14621208c27da441661fd67617a445149fbadf9727",
+        "conv2_bias.npy": "d322d5c9bc0b8ea7ee9d2b5ecef8becd2700ea689c42d1c63f18196973642b3a",
+        "conv2_bias.hex": "624a8d5337ac5fb098e93e67eae0fc7221edcd2d37da8e5464a03a9bc8aa5987"
+      }
+    },
+    {
+      "name": "conv3",
+      "type": "conv2d",
+      "activation": "relu",
+      "weight_layout": "OHWI",
+      "weight_shape": [
+        32,
+        3,
+        3,
+        32
+      ],
+      "bias_shape": [
+        32
+      ],
+      "spec": {
+        "name": "conv3",
+        "type": "conv2d",
+        "in_channels": 32,
+        "out_channels": 32,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      },
+      "parameter_count": 9248,
+      "files": {
+        "conv3_weight.npy": "97a2ff5b68f772a3b1fac9aea69eefd5dee9780e04fad1fe6298d3dbf3a531aa",
+        "conv3_weight.hex": "9c83daf980701d87fa7ff7d931e2610b74f333aa0a61e5c32d2e3d79f22f7c2a",
+        "conv3_bias.npy": "7f960d7b6d3332dec70e2a24b8bc64c52e7ac3f01f146543c800d47e9eaef4c1",
+        "conv3_bias.hex": "d41afe44f1e72bc4e9e0a6fb65f87094b20902de1b14df12699cee0b927125a3"
+      }
+    },
+    {
+      "name": "conv4",
+      "type": "conv2d",
+      "activation": "relu",
+      "weight_layout": "OHWI",
+      "weight_shape": [
+        64,
+        3,
+        3,
+        32
+      ],
+      "bias_shape": [
+        64
+      ],
+      "spec": {
+        "name": "conv4",
+        "type": "conv2d",
+        "in_channels": 32,
+        "out_channels": 64,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      },
+      "parameter_count": 18496,
+      "files": {
+        "conv4_weight.npy": "30e5da5b339124d408c52b4fc534a7c64d771ae60998753daa3e4e4cac8a0e5a",
+        "conv4_weight.hex": "25619069aae7c759383e38300bad16671ed40521b160ed5309e7e439fd220255",
+        "conv4_bias.npy": "e808fbef3eecf9b46adade93ced5e15fd157fed1faba5084d3a803d65fc71302",
+        "conv4_bias.hex": "35b4883e4ff5566d9cb1e789905a84271045f1b7914eae710c9efd48144ca14e"
+      }
+    },
+    {
+      "name": "classifier",
+      "type": "fully_connected",
+      "activation": "none",
+      "weight_layout": "OI (input in HWC order)",
+      "weight_shape": [
+        4,
+        256
+      ],
+      "bias_shape": [
+        4
+      ],
+      "spec": {
+        "name": "classifier",
+        "type": "fully_connected",
+        "out_features": 4,
+        "use_bias": true,
+        "activation": "none"
+      },
+      "parameter_count": 1028,
+      "files": {
+        "classifier_weight.npy": "c59711025874d5c56901ac431594f61065e3248c393695cfe11fc2fab0c4f4e8",
+        "classifier_weight.hex": "d6996301336c7479d1eae7caf49f3e9cc6eccdc29bdd07a34c26d47132790a42",
+        "classifier_bias.npy": "dde238abd2009bc51d7e09475744bc6367f0390e2ff013c9bc2d9c1dfee1858f",
+        "classifier_bias.hex": "b4e4dbf53e211633791813afb94e5b5ab0e40a73633f72520a107f29489c8faf"
+      }
+    }
+  ]
+}

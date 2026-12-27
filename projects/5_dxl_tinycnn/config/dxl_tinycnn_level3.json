@@ -1,0 +1,252 @@
+{
+  "hardware": {
+    "board": "Cmod_S7_25",
+    "fpga_part": "xc7s25csga225-1",
+    "clock_hz": 12000000,
+    "uart_baud": 115200
+  },
+  "image": {
+    "active_profile": "lsi_level2_3",
+    "profiles": {
+      "test": {
+        "width": 16,
+        "height": 16
+      },
+      "lsi_level0": {
+        "width": 3,
+        "height": 3
+      },
+      "lsi_level2_3": {
+        "width": 32,
+        "height": 32
+      },
+      "extended": {
+        "width": 64,
+        "height": 64
+      }
+    },
+    "input_width": 32,
+    "input_height": 32,
+    "input_channels": 3,
+    "color_mode": "rgb",
+    "pixel_bits": 8,
+    "pixel_signed": false,
+    "pixel_range": [
+      0,
+      255
+    ],
+    "normalization": "uint8_0_255",
+    "resize_method": "bilinear",
+    "flatten_order": "row_major",
+    "input_path": "host/images/sample.png"
+  },
+  "arithmetic": {
+    "rounding": "round_to_nearest",
+    "overflow": "saturate",
+    "activation": "per_layer"
+  },
+  "memory": {
+    "architecture": "feature_map_buffers",
+    "full_frame_buffer": true,
+    "double_buffering": false,
+    "line_buffer_count": 2,
+    "window_registers": true,
+    "addressing_order": "row_major",
+    "input_storage": "bram_or_distributed_ram",
+    "feature_storage": "bram_or_distributed_ram",
+    "weight_storage": "bram_or_distributed_ram",
+    "bias_storage": "distributed_or_register",
+    "output_storage": "separate"
+  },
+  "compute": {
+    "architecture": "reusable_sequential_mac",
+    "parallel_multipliers": 1,
+    "reuse_mac": true,
+    "coefficient_optimization": true,
+    "supports_multichannel": true,
+    "supports_multiple_layers": true
+  },
+  "control": {
+    "architecture": "hierarchical_fsm",
+    "interface": "valid_ready",
+    "synchronous_reset": true,
+    "layer_scheduler": true
+  },
+  "transport": {
+    "protocol": "uart",
+    "mode": "packet",
+    "data_bits": 8,
+    "stop_bits": 1,
+    "parity": "none",
+    "byte_order": "little_endian",
+    "payload_order": "row_major",
+    "include_header": true,
+    "include_checksum": true,
+    "serial_port": null,
+    "timeout": 3.0,
+    "write_timeout": 3.0,
+    "chunk_size": 64
+  },
+  "communication": {
+    "packet_protocol": true,
+    "image_transfer": true,
+    "weight_transfer": false,
+    "classification_result": true,
+    "packet_fields": [
+      "sync",
+      "packet_type",
+      "sequence",
+      "payload_length",
+      "payload",
+      "checksum"
+    ],
+    "packet_types": {
+      "image": 1,
+      "inference_request": 2,
+      "classification_result": 3,
+      "status": 4,
+      "error": 5
+    }
+  },
+  "model": {
+    "name": "dxl_tinycnn_classifier",
+    "architecture": "configurable_cnn",
+    "input_layout": "HWC",
+    "num_classes": 4,
+    "class_names": [
+      "cat",
+      "dog",
+      "deer",
+      "horse"
+    ],
+    "parameter_source": "exported_model",
+    "weights_path": "host/model/weights",
+    "manifest_path": "host/model/model_manifest.json"
+  },
+  "quantization": {
+    "input_bits": 8,
+    "input_signed": false,
+    "weight_bits": 8,
+    "weight_signed": true,
+    "bias_bits": 32,
+    "bias_signed": true,
+    "activation_bits": 16,
+    "activation_signed": true,
+    "accumulator_bits": 32,
+    "accumulator_signed": true,
+    "fractional_bits": 7,
+    "rounding": "round_to_nearest",
+    "overflow": "saturate"
+  },
+  "cnn": {
+    "data_layout": "HWC",
+    "weight_layout": "OHWI",
+    "layers": [
+      {
+        "name": "conv1",
+        "type": "conv2d",
+        "in_channels": 3,
+        "out_channels": 32,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu"
+      },
+      {
+        "name": "conv2",
+        "type": "conv2d",
+        "in_channels": 32,
+        "out_channels": 32,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      },
+      {
+        "name": "conv3",
+        "type": "conv2d",
+        "in_channels": 32,
+        "out_channels": 64,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu"
+      },
+      {
+        "name": "conv4",
+        "type": "conv2d",
+        "in_channels": 64,
+        "out_channels": 64,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      },
+      {
+        "name": "conv5",
+        "type": "conv2d",
+        "in_channels": 64,
+        "out_channels": 64,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      },
+      {
+        "name": "classifier",
+        "type": "fully_connected",
+        "out_features": 4,
+        "use_bias": true,
+        "activation": "none"
+      }
+    ]
+  },
+  "execution": {
+    "mode": "fpga_cnn_inference",
+    "generate_visualizations": true,
+    "save_intermediate_layers": true,
+    "enable_classification": true,
+    "software_reference": true,
+    "compare_intermediate_layers": true,
+    "compare_final_prediction": true
+  },
+  "verification": {
+    "software_reference": true,
+    "golden_vectors": true,
+    "compare_intermediate_layers": true,
+    "compare_final_prediction": true,
+    "maximum_absolute_error": 1,
+    "require_exact_class_match": true,
+    "test_invalid_configuration": true,
+    "test_layer_dimensions": true,
+    "test_parameter_counts": true
+  }
+}

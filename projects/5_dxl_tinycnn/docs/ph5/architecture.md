@@ -1,4 +1,5 @@
-# DebXel D3 — PH5 Architecture and Engineering Plan
+# DebXel D3 
+## PH5 Architecture and Engineering Plan
 
 **Project:** DXL TinyCNN  
 **Workspace:** DebXel  
@@ -8,7 +9,6 @@
 **Target hardware:** Digilent Cmod S7-25  
 **FPGA:** Xilinx Spartan-7 XC7S25 (`xc7s25csga225-1`)  
 **Toolchain:** AMD Vivado 2025.2  
-**Target competition:** LSI Design Contest 2027 — Level 2  
 **Architecture milestone:** Configurable Multilayer CNN Inference Accelerator  
 **Status:** Architecture proposal / implementation plan
 
@@ -482,26 +482,26 @@ The configuration compiler must calculate dependent parameters automatically.
 
 For a valid convolution:
 
-\[
+$$
 H_{out} =
 \left\lfloor
 \frac{H_{in}+2P_h-K_h}{S_h}
 \right\rfloor+1
-\]
+$$
 
-\[
+$$
 W_{out} =
 \left\lfloor
 \frac{W_{in}+2P_w-K_w}{S_w}
 \right\rfloor+1
-\]
+$$
 
 For each convolution layer:
 
-\[
+$$
 N_{MAC} =
 H_{out}W_{out}C_{out}K_hK_wC_{in}
-\]
+$$
 
 The compiler must also calculate:
 
@@ -622,7 +622,7 @@ A four-class dataset is the initial target, not a permanent hardware limitation.
 
 The development will use two model paths.
 
-### Path A — Pretrained model adaptation
+### Path A: Pretrained model adaptation
 
 Use a suitable pretrained model or pretrained feature extractor to accelerate early experimentation.
 
@@ -638,7 +638,7 @@ It is not guaranteed that arbitrary internet models will fit the FPGA.
 
 The selected model must have an architecture that we can map to the supported hardware operations.
 
-### Path B — Custom CNN training
+### Path B: Custom CNN training
 
 Develop an independent CNN training implementation.
 
@@ -752,20 +752,20 @@ The final widths must be validated against the selected model and the worst-case
 
 A simplified symmetric quantization scheme:
 
-\[
+$$
 q_w =
-\operatorname{clip}
+\mathrm{clip}
 \left(
-\operatorname{round}\left(\frac{w}{s_w}\right),
+\mathrm{round}\left(\frac{w}{s_w}\right),
 -127,127
 \right)
-\]
+$$
 
 where:
 
-- \(w\) is the original floating-point weight.
-- \(s_w\) is the quantization scale.
-- \(q_w\) is the quantized integer weight.
+- $w$ is the original floating-point weight.
+- $s_w$ is the quantization scale.
+- $q_w$ is the quantized integer weight.
 
 The inference result must apply the corresponding scale and requantization rules.
 
@@ -785,24 +785,24 @@ Do not assume that INT8 operands automatically imply an INT8 accumulator.
 
 We will use three separate levels of comparison.
 
-**Level 1 — Floating-point reference**
+**Level 1: Floating-point reference**
 
 PyTorch inference.
 
-**Level 2 — Quantized software reference**
+**Level 2: Quantized software reference**
 
 Integer/fixed-point inference.
 
-**Level 3 — FPGA inference**
+**Level 3: FPGA inference**
 
 RTL computation.
 
 The first numerical acceptance target is:
 
-\[
+$$
 \text{FPGA output} =
 \text{Fixed-point software output}
-\]
+$$
 
 for all tested intermediate values and final class scores, subject to the explicitly defined arithmetic contract.
 
@@ -850,7 +850,7 @@ The following capabilities must be preserved or extended:
 
 The convolution operation is:
 
-\[
+$$
 O(y,x,o)=
 b_o+
 \sum_{c=0}^{C_{in}-1}
@@ -858,7 +858,7 @@ b_o+
 \sum_{j=0}^{K_w-1}
 X(yS_h+i-P_h,xS_w+j-P_w,c)
 W(i,j,c,o)
-\]
+$$
 
 The actual implementation must handle boundary conditions according to the configured padding mode.
 
@@ -957,9 +957,9 @@ This keeps the compute engine independent of a particular model.
 
 ReLU is:
 
-\[
+$$
 ReLU(x)=\max(0,x)
-\]
+$$
 
 This is comparatively inexpensive in hardware.
 
@@ -983,7 +983,7 @@ Max pooling with:
 - Kernel: 2×2.
 - Stride: 2.
 
-\[
+$$
 P(y,x)=
 \max
 \begin{pmatrix}
@@ -992,7 +992,7 @@ X(2y,2x+1)\\
 X(2y+1,2x)\\
 X(2y+1,2x+1)
 \end{pmatrix}
-\]
+$$
 
 Pooling must be configurable independently of the convolution engine.
 
@@ -1002,18 +1002,18 @@ Average pooling may be investigated later if the selected architecture requires 
 
 The final classification stage converts the extracted features into class scores.
 
-\[
+$$
 z_k =
 b_k+\sum_{i=0}^{N-1}x_iw_{i,k}
-\]
+$$
 
 The classifier must produce one score per class.
 
 The final prediction is:
 
-\[
-\hat{y}=\operatorname{argmax}_k(z_k)
-\]
+$$
+\hat{y}=\mathrm{argmax}_k(z_k)
+$$
 
 The FPGA does not need to calculate softmax to determine the predicted class because softmax preserves the ordering of logits.
 
@@ -1249,7 +1249,7 @@ The actual RTL module decomposition may be adjusted during implementation, but t
 
 PH5 will be divided into work packages with measurable acceptance criteria.
 
-## WP00 — PH4 Inheritance and Baseline Audit
+## WP00: PH4 Inheritance and Baseline Audit
 
 **Objective:** Establish a reliable starting point.
 
@@ -1278,7 +1278,7 @@ Acceptance criteria:
 - Existing PH4 tests remain available.
 - No existing PH4 evidence is lost.
 
-## WP01 — Master Configuration System
+## WP01: Master Configuration System
 
 **Objective:** Make the complete project configuration-driven.
 
@@ -1303,7 +1303,7 @@ Acceptance criteria:
 - Invalid configurations fail before Vivado synthesis.
 - Configuration consistency tests pass.
 
-## WP02 — Software CNN Baseline
+## WP02: Software CNN Baseline
 
 **Objective:** Develop the first software classification model.
 
@@ -1337,7 +1337,7 @@ Acceptance criteria:
 
 The target is not an arbitrary accuracy number before dataset evaluation. We should establish a measured baseline first, then set a defensible improvement target.
 
-## WP03 — Model Export and Quantization
+## WP03: Model Export and Quantization
 
 **Objective:** Convert the software model into an FPGA-compatible representation.
 
@@ -1362,7 +1362,7 @@ Acceptance criteria:
 - Quantized inference produces a valid classification result.
 - The exported model matches the declared configuration.
 
-## WP04 — Model Memory and Parameter Management
+## WP04: Model Memory and Parameter Management
 
 **Objective:** Support multiple CNN layers and their parameters.
 
@@ -1384,7 +1384,7 @@ Acceptance criteria:
 - Address boundaries are verified.
 - Model memory usage is reported.
 
-## WP05 — Multichannel Convolution Engine
+## WP05: Multichannel Convolution Engine
 
 **Objective:** Extend the PH4 convolution engine for CNN feature maps.
 
@@ -1409,7 +1409,7 @@ Acceptance criteria:
 - No unintended arithmetic overflow occurs.
 - Existing PH4 single-layer behavior remains a regression test.
 
-## WP06 — Feature Memory and Layer Scheduling
+## WP06: Feature Memory and Layer Scheduling
 
 **Objective:** Execute multiple CNN layers sequentially.
 
@@ -1432,7 +1432,7 @@ Acceptance criteria:
 - Buffer addresses do not overlap incorrectly.
 - The scheduler supports configuration-derived dimensions.
 
-## WP07 — Activation and Pooling
+## WP07: Activation and Pooling
 
 **Objective:** Introduce essential CNN operations.
 
@@ -1453,7 +1453,7 @@ Acceptance criteria:
 - Pooling dimensions are correct.
 - Software and RTL intermediate feature maps agree.
 
-## WP08 — Fully Connected Classifier
+## WP08: Fully Connected Classifier
 
 **Objective:** Transform the final feature vector into class scores.
 
@@ -1474,7 +1474,7 @@ Acceptance criteria:
 - Predicted class index is correct.
 - The class mapping is configuration-driven.
 
-## WP09 — Packet Protocol and Input Integration
+## WP09: Packet Protocol and Input Integration
 
 **Objective:** Establish structured host-to-FPGA inference communication.
 
@@ -1500,7 +1500,7 @@ Acceptance criteria:
 - Image data reaches the correct input-memory addresses.
 - Classification results can be reconstructed by Python.
 
-## WP10 — Complete CNN Integration
+## WP10: Complete CNN Integration
 
 **Objective:** Connect the complete model into one inference system.
 
@@ -1549,7 +1549,7 @@ Acceptance criteria:
 - All intermediate layers can be independently checked.
 - Classification output is correct for the regression dataset.
 
-## WP11 — Verification, Synthesis and Optimization
+## WP11: Verification, Synthesis and Optimization
 
 **Objective:** Establish implementation quality.
 
@@ -1591,7 +1591,7 @@ Acceptance criteria:
 - Resource usage is documented.
 - A reproducible bitstream is generated.
 
-## WP12 — PH5 Closure
+## WP12: PH5 Closure
 
 **Objective:** Consolidate the completed accelerator.
 
@@ -1676,16 +1676,16 @@ Two separate measurements are required.
 
 **Numerical agreement**
 
-\[
+$$
 \text{FPGA logits} \quad \text{vs.} \quad
 \text{Fixed-point software logits}
-\]
+$$
 
 **Classification agreement**
 
-\[
+$$
 \hat y_{FPGA}=\hat y_{software}
-\]
+$$
 
 The first measures arithmetic correctness.
 
@@ -1745,10 +1745,10 @@ Avoid starting with:
 
 For every complete model, record:
 
-\[
+$$
 T_{inference}=
 \frac{N_{cycles}}{f_{clock}}
-\]
+$$
 
 Also record:
 
@@ -1770,7 +1770,7 @@ The accelerator should be evaluated using both compute-only performance and end-
 
 The following division is established for the project roadmap.
 
-## 13.1 PH5 — Functional Multilayer CNN Accelerator
+## 13.1 PH5: Functional Multilayer CNN Accelerator
 
 PH5 includes:
 
@@ -1797,7 +1797,7 @@ Here, real-time classification means that the FPGA can execute inference as an a
 
 It does not yet mean continuous camera-stream processing.
 
-## 13.2 PH6 — Physical Classification Demonstration
+## 13.2 PH6: Physical Classification Demonstration
 
 PH6 is reserved for the final physical demonstration and reproducible host workflow.
 
@@ -1973,11 +1973,3 @@ The architecture must remain extensible to different image dimensions, channel c
 **PH5:** Configurable multilayer CNN classification accelerator.
 
 **PH6:** Reproducible physical FPGA classification demonstration.
-
----
-
-**Document status:** Initial PH5 architecture baseline.
-
-**Architecture principle:** Configuration-driven, modular, numerically verifiable, and resource-aware.
-
-**Next engineering milestone:** WP00 — PH4 Inheritance Audit, followed by WP01 — Master Configuration System.

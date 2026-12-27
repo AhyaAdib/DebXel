@@ -1,0 +1,14 @@
+{
+  "fp32_test_accuracy": "80.35%",
+  "int_test_accuracy": "80.33%",
+  "parameters": 33860,
+  "macs": 2507776,
+  "best_epoch": 80,
+  "experiments_run": [
+    "exp_01_baseline",
+    "exp_02_channels",
+    "exp_03_depth",
+    "exp_04_kernel",
+    "exp_05_lr"
+  ]
+}

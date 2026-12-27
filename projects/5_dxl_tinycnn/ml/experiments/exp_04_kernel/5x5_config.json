@@ -1,0 +1,51 @@
+{
+  "layers": [
+    {
+      "name": "conv1",
+      "type": "conv2d",
+      "in_channels": 1,
+      "out_channels": 4,
+      "kernel_h": 5,
+      "kernel_w": 5,
+      "stride": 1,
+      "padding": 2,
+      "use_bias": true,
+      "activation": "relu",
+      "pooling": {
+        "type": "max",
+        "kernel_h": 2,
+        "kernel_w": 2,
+        "stride": 2
+      }
+    },
+    {
+      "name": "conv2",
+      "type": "conv2d",
+      "in_channels": 4,
+      "out_channels": 8,
+      "kernel_h": 5,
+      "kernel_w": 5,
+      "stride": 1,
+      "padding": 2,
+      "use_bias": true,
+      "activation": "relu",
+      "pooling": {
+        "type": "max",
+        "kernel_h": 2,
+        "kernel_w": 2,
+        "stride": 2
+      }
+    },
+    {
+      "name": "classifier",
+      "type": "fully_connected",
+      "out_features": 4,
+      "use_bias": true,
+      "activation": "none"
+    }
+  ],
+  "lr": 0.001,
+  "epochs": 20,
+  "seed": 42,
+  "batch_size": 128
+}
