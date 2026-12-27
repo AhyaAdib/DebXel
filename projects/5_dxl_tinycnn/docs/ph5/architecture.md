@@ -1,4 +1,5 @@
-# DebXel D3 
+
+# DebXel D3
 ## PH5 Architecture and Engineering Plan
 
 **Project:** DXL TinyCNN  
@@ -10,7 +11,7 @@
 **FPGA:** Xilinx Spartan-7 XC7S25 (`xc7s25csga225-1`)  
 **Toolchain:** AMD Vivado 2025.2  
 **Architecture milestone:** Configurable Multilayer CNN Inference Accelerator  
-**Status:** Architecture proposal / implementation plan
+**Status:** Software architecture established / FPGA multilayer implementation in progress
 
 ---
 
@@ -20,87 +21,106 @@
 
 PH4 established a functioning single-layer convolution accelerator on the Cmod S7-25 FPGA.
 
-The current implementation supports:
+PH5 extends this foundation into a configurable multilayer CNN inference accelerator.
 
-- UART communication.
-- Image-frame reception.
-- Streaming convolution window generation.
-- Signed MAC computation.
-- External coefficient ROM interface.
-- Output buffering.
-- Convolution result transmission.
-- Python reference comparison.
-- Integrated RTL simulation.
-- FPGA bitstream generation and physical testing.
+The primary objective is to implement a complete image classification pipeline:
 
-PH5 moves beyond isolated convolution.
+**RGB Image → CNN Feature Extraction → Classification → Predicted Class**
 
-The objective is to build a small but functional CNN inference accelerator capable of recognizing actual image categories.
-
-The intended classification demonstration is:
-
-**Input image → CNN inference → predicted class**
-
-Example:
-
-| Input | Expected prediction |
-|---|---|
-| Cat image | Cat |
-| Dog image | Dog |
-| Deer image | Deer |
-| Horse image | Horse |
-
-The initial classification target uses the four classes associated with the LSI project:
+The initial classification target contains four categories:
 
 1. Cat
 2. Dog
 3. Deer
 4. Horse
 
-The final architecture should not be permanently restricted to these four classes.
+The architecture must remain configurable rather than permanently restricting the design to one specific model.
 
-The number of classes, input dimensions, channels, convolution layers, kernel dimensions, feature-map dimensions, numerical precision, and model coefficients must be configurable.
+The following properties must be configurable:
 
-## 1.2 Main engineering objectives
+- Input image dimensions.
+- Input channel count.
+- Input numerical representation.
+- Number of CNN layers.
+- Layer types.
+- Input and output channel counts.
+- Kernel dimensions.
+- Stride and padding.
+- Activation functions.
+- Pooling configuration.
+- Number of output classes.
+- Weight and bias precision.
+- Activation and accumulator precision.
+- Model parameters and their storage layout.
+
+The initial software model uses five layers:
+
+- Four convolutional layers.
+- One fully connected classifier.
+
+## 1.2 Current software baseline
+
+The current model uses RGB images with a 32 × 32 spatial resolution.
+
+The architecture is:
+
+| Layer | Operation | Input | Output |
+|---|---|---|---|
+| 0 | Conv2D + ReLU + MaxPool | 32×32×3 | 16×16×16 |
+| 1 | Conv2D + ReLU + MaxPool | 16×16×16 | 8×8×32 |
+| 2 | Conv2D + ReLU + MaxPool | 8×8×32 | 4×4×32 |
+| 3 | Conv2D + ReLU + MaxPool | 4×4×32 | 2×2×64 |
+| 4 | Fully Connected | 256 | 4 |
+
+Current exported model metrics:
+
+| Metric | Result |
+|---|---:|
+| FP32 test accuracy | 80.35% |
+| INT8 test accuracy | 80.325% |
+| Total weights | 33,712 |
+| Total biases | 148 |
+| Total parameters | 33,860 |
+| Total MACs | 2,507,776 |
+
+These measurements describe the software model.
+
+They do not establish FPGA inference accuracy or hardware performance.
+
+The next engineering objective is to reproduce the quantized software inference results in RTL.
+
+## 1.3 Main engineering objectives
 
 PH5 has six primary objectives:
 
-1. Develop a software CNN training and inference reference.
-2. Establish a configurable CNN architecture and model format.
-3. Expand the FPGA from single-layer convolution into multilayer inference.
-4. Implement activation, pooling, intermediate feature-map storage, and classification.
-5. Compare software and FPGA predictions numerically.
+1. Maintain a reproducible software training and inference reference.
+2. Establish a centralized, configurable CNN architecture.
+3. Implement reusable multilayer convolution hardware.
+4. Implement intermediate feature-map storage and layer scheduling.
+5. Implement fixed-point classification and numerical verification.
 6. Establish a reproducible host-to-FPGA inference interface.
 
 The central research question is:
 
-**Can a resource-constrained Spartan-7 FPGA reproduce the inference results of an independently verified software CNN using fixed-point arithmetic?**
+**Can a resource-constrained Spartan-7 FPGA execute a configurable multilayer CNN and reproduce the results of an independently verified fixed-point software reference?**
 
-This is the primary technical objective.
+## 1.4 Development philosophy
 
-## 1.3 Development philosophy
-
-The project will maintain three independent but connected development tracks.
+PH5 maintains three connected development tracks.
 
 | Track | Responsibility | Main result |
 |---|---|---|
 | Track A | FPGA hardware | CNN inference accelerator |
-| Track B | Software ML | Training, reference inference, model export |
-| Track C | Hardware/software integration | Model loading, input transfer, output verification |
+| Track B | Software ML | Training, evaluation, quantization and export |
+| Track C | Hardware/software integration | Model loading, image transfer and verification |
 
-The three tracks will progress in parallel.
+Python prepares the input image, trains and exports the model, supplies model parameters, and verifies hardware results.
 
-The software model must not depend on the FPGA implementation, and the FPGA must not depend on Python to perform its actual inference calculations.
-
-Python is responsible for preparing the model, supplying inputs, and verifying results.
-
-The FPGA is responsible for executing the inference computation.
+The FPGA must execute the actual CNN inference calculations independently.
 
 ---
 
 # 2. PH4 Inheritance and Current Baseline
-
-PH5 must preserve the successful PH4 implementation.
 
 ## 2.1 Existing hardware baseline
 
@@ -132,22 +152,20 @@ Output FIFO
 UART TX
 ```
 
-The existing design has demonstrated:
+PH4 established:
 
+- UART communication.
+- Image-frame reception.
 - Parameterized convolution windows.
 - Signed coefficient multiplication.
 - Multi-beat accumulation.
-- Overflow detection.
-- Output backpressure.
+- Output buffering.
 - External coefficient ROM access.
-- Integrated UART-to-convolution-to-UART simulation.
-- 900 verified convolution results for a 32×32 input with a 3×3 kernel.
-- Successful implementation and bitstream generation.
-- Physical board testing.
+- Python reference comparison.
+- Integrated RTL simulation.
+- FPGA implementation and physical testing.
 
-The 32×32 and 64×64 notebooks should both remain available.
-
-The 64×64 notebook is the preferred host-side development baseline, while the 32×32 notebook remains a regression reference.
+PH5 must preserve the verified PH4 functionality.
 
 ## 2.2 PH4 components to preserve
 
@@ -155,39 +173,34 @@ The 64×64 notebook is the preferred host-side development baseline, while the 3
 |---|---|
 | UART RX | Reuse |
 | UART TX | Reuse |
-| Streaming line buffer | Reuse and generalize |
+| Streaming line buffer | Generalize |
 | MAC datapath | Reuse and extend |
-| Convolution controller | Preserve as reference; extend orchestration |
-| Coefficient ROM interface | Extend for model weights |
-| Output FIFO | Reuse where appropriate |
+| Convolution controller | Reference for new scheduler |
+| Coefficient ROM interface | Extend for model parameters |
+| Output FIFO | Reuse |
 | Configuration infrastructure | Extend |
-| Python convolution reference | Preserve as numerical baseline |
-| Existing golden vectors | Preserve as regression tests |
-
-PH5 must not unnecessarily rewrite verified PH4 functionality.
-
-A new implementation should be introduced only when a clear architectural requirement justifies it.
+| Python convolution reference | Preserve |
+| Existing golden vectors | Preserve |
 
 ## 2.3 Important distinction
 
 PH4 is a single-layer convolution accelerator.
 
-PH5 is intended to become a multilayer CNN inference accelerator.
+PH5 is a multilayer CNN inference accelerator.
 
-A multilayer CNN requires more than repeatedly executing the existing convolution engine.
+The new architecture requires:
 
-It needs:
-
-- Multiple feature-map buffers.
-- Layer-to-layer scheduling.
+- Multichannel convolution.
+- Multiple output channels.
+- Layer scheduling.
+- Feature-map memory.
 - Weight and bias management.
 - Activation functions.
 - Pooling.
-- Channel management.
-- Intermediate data representation.
-- Final classification logic.
+- Fully connected computation.
+- Classification and argmax.
 
-These are the central PH5 engineering challenges.
+The primary architectural change is the transition from a fixed convolution pipeline to a reusable compute engine controlled by configurable layer metadata.
 
 ---
 
@@ -195,118 +208,112 @@ These are the central PH5 engineering challenges.
 
 ## 3.1 Proposed architecture
 
-The target system is divided into five major subsystems.
-
 ```text
-                  HOST COMPUTER
-                       |
-             Python / Jupyter Notebook
-                       |
-          +------------+------------+
-          |                         |
-      Input Image               CNN Model
-          |                         |
-    Preprocessing              Model Export
-          |                         |
-    Pixel Quantization       Weight Quantization
-          |                         |
-    Input Serialization       Model Parameters
-          |                         |
-          +------------+------------+
-                       |
-                  UART Interface
-                       |
-                 FPGA SYSTEM
-                       |
-                Packet Controller
-                       |
-             Input / Model Manager
-                       |
-              CNN Layer Scheduler
-                       |
-          +------------+------------+
-          |                         |
-     Feature Memory             Weight Memory
-          |                         |
-          +------------+------------+
-                       |
-               CNN COMPUTE ENGINE
-                       |
-              Convolution Engine
-                       |
-                  MAC Array
-                       |
-                Bias Addition
-                       |
-                  ReLU Unit
-                       |
-                Pooling Engine
-                       |
-             Intermediate Feature
-                       |
-              Next CNN Layer
-                       |
-                Final Classifier
-                       |
-                Argmax Engine
-                       |
-                Classification Result
-                       |
-                 Output FIFO
-                       |
-                   UART TX
-                       |
-                 HOST COMPUTER
-                       |
-             Prediction Reconstruction
-                       |
-             Software Comparison
-                       |
-             Accuracy / Latency Report
+                   HOST COMPUTER
+                         |
+                  Python / Jupyter
+                         |
+          +--------------+--------------+
+          |                             |
+      Input Image                   CNN Model
+          |                             |
+     RGB Preprocessing              Model Export
+          |                             |
+     Image Quantization             Weight Quantization
+          |                             |
+     Input Serialization            Model Manifest
+          |                             |
+          +--------------+--------------+
+                         |
+                    UART Interface
+                         |
+                    FPGA SYSTEM
+                         |
+                   Packet Controller
+                         |
+                Input / Model Manager
+                         |
+                  Layer Scheduler
+                         |
+          +--------------+--------------+
+          |                             |
+     Feature Memory                Parameter Memory
+          |                       Weights / Biases
+          +--------------+--------------+
+                         |
+                  CNN COMPUTE ENGINE
+                         |
+                 Reusable MAC Engine
+                         |
+                 Convolution Engine
+                         |
+                    Bias Addition
+                         |
+                    Activation
+                         |
+                      Pooling
+                         |
+                Intermediate Feature Map
+                         |
+                   Next CNN Layer
+                         |
+                  Fully Connected
+                         |
+                    Argmax Engine
+                         |
+                 Classification Result
+                         |
+                    Output FIFO
+                         |
+                       UART TX
+                         |
+                   HOST COMPUTER
+                         |
+                 Software Comparison
+                         |
+                  Accuracy / Latency
 ```
 
-This is the target PH5 logical architecture. Implementation will be incremental, not a requirement to build all blocks simultaneously.
+This is the target logical architecture.
+
+Implementation will be incremental.
 
 ## 3.2 Architectural separation
 
-Each subsystem should have a clearly defined interface.
-
-| Subsystem | Main responsibility |
+| Subsystem | Responsibility |
 |---|---|
 | Communication | Receive and transmit packets |
-| Configuration | Define hardware and model parameters |
-| Input manager | Receive and validate input images |
-| Weight manager | Provide model coefficients |
-| Layer scheduler | Control layer execution |
+| Configuration | Provide global and layer configurations |
+| Input manager | Receive and validate image data |
+| Weight manager | Provide model weights |
+| Bias manager | Provide layer biases |
+| Layer scheduler | Execute configured layers |
 | Feature memory | Store intermediate activations |
+| MAC engine | Perform multiply-accumulate operations |
 | Convolution engine | Execute convolution |
-| Activation engine | Apply ReLU |
+| Activation engine | Apply activation functions |
 | Pooling engine | Reduce spatial dimensions |
-| Classifier | Generate class scores |
+| Classifier | Calculate class scores |
 | Argmax | Select predicted class |
-| Output manager | Package results |
+| Output manager | Package inference results |
 
-This separation is important for future architectural changes.
+The compute engine must be independent of individual layer names.
 
-For example, the same MAC engine should ideally support multiple convolution layers without requiring an entirely new hardware implementation for each layer.
+For example, `conv1`, `conv2`, `conv3`, and `conv4` should use the same reusable convolution hardware with different configuration records.
 
 ---
 
 # 4. Master Configuration Architecture
 
-**This is one of the most important PH5 design requirements.**
-
-We must not scatter configuration values throughout notebooks, Python scripts, RTL modules, testbenches, and Vivado scripts.
-
-Instead, PH5 will use a centralized configuration system.
-
 ## 4.1 Single source of truth
 
-The authoritative configuration will be:
+The authoritative configuration is:
 
-`config/dxl_tinycnn.json`
+`projects/5_dxl_tinycnn/config/dxl_tinycnn.json`
 
-All configuration-dependent components must derive their settings from this file or from artifacts generated from it.
+This file defines the complete project configuration.
+
+Configuration-dependent artifacts must be generated or validated against this source.
 
 ```text
                  dxl_tinycnn.json
@@ -316,409 +323,407 @@ All configuration-dependent components must derive their settings from this file
                         |
                Configuration Compiler
                         |
-         +--------------+--------------+
-         |              |              |
-    Python Config   RTL Header     Testbench Config
-         |              |              |
-    ML Pipeline     Verilog RTL    Verification
-         |              |              |
-    Model Export    Vivado Build   Regression Tests
+          +-------------+-------------+
+          |             |             |
+       Python       Verilog VH     SystemVerilog
+       Config       Global Config   Layer Package
+          |             |             |
+      ML Pipeline    RTL Modules   Layer Scheduler
+          |             |             |
+      Model Export   Hardware      Testbench
+          |             |             |
+          +-------------+-------------+
+                        |
+                  Verification
 ```
 
-No individual subsystem should silently introduce a conflicting configuration.
+The JSON remains the source of truth.
 
-## 4.2 Proposed master configuration
+Generated files must never be manually edited.
 
-The following is the initial PH5 configuration schema and baseline proposal.
+## 4.2 Configuration structure
 
-Values are starting points, not all final hardware commitments.
+The master configuration is divided into logical sections:
 
-```json
-{
-  "project": {
-    "name": "dxl_tinycnn",
-    "phase": "ph5",
-    "version": "0.1.0",
-    "target": "lsi_level2"
-  },
+| Section | Responsibility |
+|---|---|
+| hardware | FPGA device, clock and UART |
+| image | Input dimensions, channels and preprocessing |
+| arithmetic | Rounding, overflow and activation behavior |
+| memory | Feature-map and parameter storage |
+| compute | MAC architecture and compute capabilities |
+| control | Scheduler and handshake architecture |
+| transport | UART transport configuration |
+| communication | Packet protocol |
+| model | Class names and model metadata |
+| quantization | Numerical representation |
+| cnn | Layer topology and individual layer configurations |
+| execution | Software and inference workflow |
+| verification | Numerical and structural tests |
 
-  "hardware": {
-    "board": "cmod_s7_25",
-    "fpga_part": "xc7s25csga225-1",
-    "clock_hz": 12000000,
-    "uart": {
-      "baudrate": 115200,
-      "data_bits": 8,
-      "stop_bits": 1
-    }
-  },
+## 4.3 Global configuration versus layer configuration
 
-  "input": {
-    "width": 64,
-    "height": 64,
-    "channels": 1,
-    "color_format": "grayscale",
-    "pixel_format": "uint8",
-    "resize_method": "bilinear",
-    "serialization": "row_major"
-  },
+PH5 uses two different levels of generated RTL configuration.
 
-  "model": {
-    "name": "dxl_tinycnn_classifier",
-    "num_classes": 4,
-    "class_names": [
-      "cat",
-      "dog",
-      "deer",
-      "horse"
-    ],
-    "input_layout": "HWC",
-    "architecture": "configurable_cnn"
-  },
+### Global configuration
 
-  "quantization": {
-    "input_bits": 8,
-    "weight_bits": 8,
-    "bias_bits": 32,
-    "activation_bits": 16,
-    "accumulator_bits": 32,
-    "fractional_bits": 7,
-    "rounding": "round_to_nearest",
-    "overflow": "saturate"
-  },
+Generated file:
 
-  "cnn": {
-    "num_layers": 3,
-    "layers": [
-      {
-        "name": "conv1",
-        "type": "conv2d",
-        "in_channels": 1,
-        "out_channels": 4,
-        "kernel_h": 3,
-        "kernel_w": 3,
-        "stride": 1,
-        "padding": 1,
-        "activation": "relu",
-        "pooling": {
-          "type": "max",
-          "kernel": 2,
-          "stride": 2
-        }
-      },
-      {
-        "name": "conv2",
-        "type": "conv2d",
-        "in_channels": 4,
-        "out_channels": 8,
-        "kernel_h": 3,
-        "kernel_w": 3,
-        "stride": 1,
-        "padding": 1,
-        "activation": "relu",
-        "pooling": {
-          "type": "max",
-          "kernel": 2,
-          "stride": 2
-        }
-      },
-      {
-        "name": "classifier",
-        "type": "fully_connected",
-        "in_features": 512,
-        "out_features": 4,
-        "activation": "none"
-      }
-    ]
-  },
+`rtl/common/generated/dxl_tinycnn_config.vh`
 
-  "memory": {
-    "input_buffer": "bram_or_distributed_ram",
-    "feature_buffer": "bram_or_distributed_ram",
-    "weight_storage": "bram_or_distributed_ram",
-    "output_buffer": "fifo",
-    "double_buffering": false
-  },
+This contains project-wide parameters, including:
 
-  "communication": {
-    "packet_protocol": true,
-    "image_transfer": true,
-    "weight_transfer": true,
-    "classification_result": true
-  },
+- `CNN_NUM_LAYERS`
+- `CNN_NUM_CLASSES`
+- `CNN_TOTAL_PARAMS`
+- `CNN_TOTAL_WEIGHTS`
+- `CNN_TOTAL_BIASES`
+- `CNN_TOTAL_MACS`
+- `CNN_FRAC_BITS`
+- `CNN_ACC_BITS`
+- `CNN_ACC_SIGNED`
+- `IMG_H_IN`
+- `IMG_W_IN`
+- `IMG_CHANNELS_IN`
+- `CONV_KERNEL_H`
+- `CONV_KERNEL_W`
 
-  "verification": {
-    "software_reference": true,
-    "golden_vectors": true,
-    "compare_intermediate_layers": true,
-    "compare_final_prediction": true,
-    "maximum_absolute_error": 1
-  }
-}
+These parameters describe global hardware and model properties.
+
+### Layer configuration
+
+Generated file:
+
+`rtl/common/generated/dxl_tinycnn_config_pkg.sv`
+
+This contains the layer configuration array.
+
+Each layer has a common configuration structure containing the properties needed by the scheduler.
+
+The package describes:
+
+- Layer type.
+- Input dimensions.
+- Output dimensions.
+- Input channels.
+- Output channels.
+- Kernel dimensions.
+- Stride.
+- Padding.
+- Pooling.
+- Activation.
+- Weight count.
+- Bias count.
+- Parameter count.
+- MAC count.
+
+The number of entries is derived from the JSON layer list.
+
+Adding a layer must not require manually creating another set of layer-specific macros.
+
+## 4.4 Verilog and SystemVerilog compatibility
+
+The global `.vh` header is a Verilog preprocessor header.
+
+Both Verilog and SystemVerilog modules can consume it using:
+
+```verilog
+`include "dxl_tinycnn_config.vh"
 ```
 
-**Important:** The example architecture must be validated before implementation.
+The layer package is SystemVerilog.
 
-For example, its fully connected layer dimensions must be calculated from the actual feature-map geometry. The example's 512 input features are not yet an approved derived value.
+A SystemVerilog module can import it using:
 
-The configuration compiler must reject inconsistent dimensions rather than silently accepting them.
+```systemverilog
+import dxl_tinycnn_config_pkg::*;
+```
 
-## 4.3 Configuration rules
+A pure Verilog `.v` module cannot directly import a SystemVerilog package.
 
-The following rules are mandatory:
+Therefore:
 
-1. JSON is the master source of truth.
-2. Generated Verilog headers must never be manually edited.
-3. Python must load the master JSON rather than duplicating configuration constants.
-4. Testbenches must use the same configuration.
-5. Vivado build scripts must use the generated configuration.
-6. Model dimensions must be validated against the hardware configuration.
-7. Unsupported configurations must fail before synthesis.
-8. Every experiment must record the configuration version and model version.
+- Pure Verilog modules should consume global macros from `.vh`.
+- SystemVerilog modules should consume the layer package.
+- A SystemVerilog wrapper or scheduler should provide layer configuration to legacy Verilog compute modules through explicit ports.
 
-## 4.4 Derived parameters
+The two generated files must always originate from the same JSON configuration and share the same configuration hash.
 
-The configuration compiler must calculate dependent parameters automatically.
+## 4.5 Derived parameters
 
-For a valid convolution:
+The configuration compiler must automatically calculate:
+
+- Convolution output dimensions.
+- Pooling output dimensions.
+- Layer input and output dimensions.
+- Weight count.
+- Bias count.
+- Parameter count.
+- MAC count.
+- Total model parameters.
+- Total model MACs.
+- Largest feature-map size.
+- Buffer capacity.
+- Memory address widths.
+
+For convolution:
 
 $$
 H_{out} =
 \left\lfloor
-\frac{H_{in}+2P_h-K_h}{S_h}
+\frac{H_{in}+2P-K_h}{S}
 \right\rfloor+1
 $$
 
 $$
 W_{out} =
 \left\lfloor
-\frac{W_{in}+2P_w-K_w}{S_w}
+\frac{W_{in}+2P-K_w}{S}
 \right\rfloor+1
 $$
 
-For each convolution layer:
+For convolution MAC operations:
 
 $$
-N_{MAC} =
+MACs =
 H_{out}W_{out}C_{out}K_hK_wC_{in}
 $$
 
-The compiler must also calculate:
+For parameter count:
 
-- Output feature-map dimensions.
-- Number of feature-map elements.
-- Weight count.
-- Bias count.
-- Buffer capacity.
-- Address widths.
-- Packet lengths.
-- Required accumulator widths.
-- Fully connected input dimensions.
-- Total model parameter count.
+$$
+P =
+C_{out}C_{in}K_hK_w+C_{out}
+$$
 
-This makes input dimensions and model architecture adjustable without manually rewriting the entire project.
+The fully connected layer uses:
 
-## 4.5 Configuration change example
+$$
+P = N_{in}N_{out}+N_{out}
+$$
 
-Suppose we change:
+The compiler must reject inconsistent layer connections and invalid dimensions.
+
+## 4.6 Configuration flexibility
+
+The number of layers must be controlled by the `cnn.layers` array.
+
+For example:
 
 ```json
-"input": {
-  "width": 32,
-  "height": 32,
-  "channels": 1
+{
+  "cnn": {
+    "layers": [
+      {
+        "name": "conv1",
+        "type": "conv2d"
+      },
+      {
+        "name": "conv2",
+        "type": "conv2d"
+      },
+      {
+        "name": "classifier",
+        "type": "fully_connected"
+      }
+    ]
+  }
 }
 ```
 
-The system should automatically recalculate the dimensions of every subsequent layer.
+The actual configuration must include all required parameters for each layer.
 
-The following must update accordingly:
+The generator must derive the layer count from the array rather than requiring duplicated manually maintained values.
 
-- Python input preprocessing.
-- Input payload size.
-- Feature-map dimensions.
-- Buffer addresses.
-- Controller iteration counts.
-- Output dimensions.
-- Testbench expected counts.
-- Memory allocation.
-- Model compatibility checks.
+Supported initial layer types:
 
-The same principle applies to changing the input to 64×64 or changing the number of output classes.
+- `conv2d`
+- `fully_connected`
 
-**A configuration change should not require editing dozens of unrelated source files.**
+Supported initial activations:
 
-However, not every theoretical configuration will necessarily fit the FPGA. Resource and architecture constraints must be validated separately.
+- `none`
+- `relu`
+
+Supported initial pooling:
+
+- `none`
+- `max`
+- `average` (subject to hardware implementation)
+
+The configuration compiler must reject unsupported operations.
+
+**Configurable does not mean every theoretical architecture is automatically supported by the hardware.**
+
+Every configuration must remain compatible with the available compute units, memory capacity and scheduler.
 
 ---
 
 # 5. Software Machine Learning Architecture
 
-The ML training workflow will be developed in parallel with FPGA implementation.
-
-It is not a PH6-only activity.
-
-PH5 needs a software model early because the FPGA requires a trustworthy reference for its inference results.
-
-## 5.1 Development stages
+## 5.1 Development pipeline
 
 ```text
 Dataset
    |
-Dataset Inspection
+Dataset Exploration
    |
-Preprocessing
+Dataset Preprocessing
    |
-Software CNN Architecture
+CNN Architecture
    |
-Model Training
+Training Experiments
    |
-Validation
+Model Evaluation
    |
-Software Evaluation
+Checkpoint Selection
    |
-Model Export
+Weight Export
    |
 Quantization
    |
-Fixed-Point Reference
+Integer Inference
    |
-FPGA Weight / Bias Files
+FPGA Model Export
 ```
 
-The software pipeline will use Python and PyTorch as the initial development framework.
+The software pipeline uses Python, PyTorch and Jupyter Notebook.
 
-The model should remain small enough to be a realistic target for the XC7S25.
+The notebook provides a reproducible experimental environment with visualizations of:
 
-## 5.2 Dataset
+- Dataset samples.
+- Class distribution.
+- Model architecture.
+- Training loss.
+- Validation loss.
+- Training accuracy.
+- Validation accuracy.
+- Confusion matrix.
+- Quantization error.
+- Prediction comparison.
 
-The initial classification problem contains:
+## 5.2 Dataset and classification target
+
+The initial target consists of four categories:
 
 - Cat.
 - Dog.
 - Deer.
 - Horse.
 
-A suitable public dataset may be used for initial experiments, including CIFAR-10 for cat, dog, and deer, with an additional appropriately licensed horse dataset.
+The input representation is RGB.
 
-However, these sources must not be treated as an automatically balanced or semantically identical dataset.
+The current model uses:
 
-Before training, we must establish:
+- Width: 32 pixels.
+- Height: 32 pixels.
+- Channels: 3.
+- Pixel precision: 8 bits.
+- Input layout: HWC.
 
-- Dataset provenance.
-- License and usage conditions.
-- Class definitions.
-- Number of images per class.
-- Training/validation/test separation.
-- Image resolution.
-- Class balance.
-- Preprocessing consistency.
+The dataset must maintain consistent preprocessing and class definitions.
 
-The four classes should use a consistent image representation.
+Dataset provenance, licensing, class distribution and train/validation/test separation must be documented.
 
-A four-class dataset is the initial target, not a permanent hardware limitation.
+## 5.3 Current CNN architecture
 
-## 5.3 Training strategy
-
-The development will use two model paths.
-
-### Path A: Pretrained model adaptation
-
-Use a suitable pretrained model or pretrained feature extractor to accelerate early experimentation.
-
-Potential approaches:
-
-- Transfer learning from a small image classification model.
-- A lightweight CNN pretrained on a compatible dataset.
-- A small model initialized from publicly available weights.
-
-This approach is intended to shorten the learning and experimentation cycle.
-
-It is not guaranteed that arbitrary internet models will fit the FPGA.
-
-The selected model must have an architecture that we can map to the supported hardware operations.
-
-### Path B: Custom CNN training
-
-Develop an independent CNN training implementation.
-
-This will become the long-term learning and experimentation path.
-
-The custom model will allow us to control:
-
-- Number of convolution layers.
-- Kernel dimensions.
-- Channel counts.
-- Pooling.
-- Activation functions.
-- Fully connected layers.
-- Parameter count.
-- Quantization.
-- Hardware compatibility.
-
-### Recommended sequence
-
-1. Establish a simple custom CNN baseline.
-2. Train and evaluate it in PyTorch.
-3. Investigate suitable pretrained models in parallel.
-4. Compare accuracy, parameter count, and computational complexity.
-5. Select a hardware-compatible architecture.
-6. Export the chosen model.
-7. Quantize the model.
-8. Validate fixed-point inference in software.
-9. Map its operations into FPGA hardware.
-
-A pretrained model is a starting point, not a shortcut around hardware architecture.
-
-For example, a pretrained MobileNet model cannot automatically execute on our current RTL. Its depthwise convolution, channel dimensions, normalization, activation, and other operations would need compatible hardware support.
-
-## 5.4 Software inference baseline
-
-The software model must produce:
-
-- Class logits.
-- Softmax probabilities for reporting.
-- Predicted class index.
-- Predicted class label.
-- Model execution time.
-- Model parameter count.
-- Accuracy metrics.
-
-Example:
+The current software architecture is a custom CNN with four convolutional layers followed by one fully connected classifier.
 
 ```text
-Input image: sample_dog.png
-
-Software prediction:
-    Cat:   0.04
-    Dog:   0.91
-    Deer:  0.03
-    Horse: 0.02
-
-Predicted class: DOG
-Confidence: 91%
+Input: 32 x 32 x 3
+          |
+Conv1: 3 -> 16
+ReLU
+MaxPool 2x2
+          |
+16 x 16 x 16
+          |
+Conv2: 16 -> 32
+ReLU
+MaxPool 2x2
+          |
+8 x 8 x 32
+          |
+Conv3: 32 -> 32
+ReLU
+MaxPool 2x2
+          |
+4 x 4 x 32
+          |
+Conv4: 32 -> 64
+ReLU
+MaxPool 2x2
+          |
+2 x 2 x 64
+          |
+Flatten: 256
+          |
+Fully Connected: 256 -> 4
+          |
+Class Scores
 ```
 
-The exact values above are illustrative.
+The architecture is defined by the master JSON configuration.
 
-The FPGA should eventually produce the same class index from the same quantized model and input.
+The model must not rely on individually hardcoded layer definitions in RTL.
 
-It does not necessarily need to calculate the same floating-point probabilities.
+## 5.4 Current model statistics
+
+| Layer | Weights | Biases | Parameters | MACs |
+|---|---:|---:|---:|---:|
+| conv1 | 432 | 16 | 448 | 442,368 |
+| conv2 | 4,608 | 32 | 4,640 | 1,179,648 |
+| conv3 | 9,216 | 32 | 9,248 | 589,824 |
+| conv4 | 18,432 | 64 | 18,496 | 294,912 |
+| classifier | 1,024 | 4 | 1,028 | 1,024 |
+| **Total** | **33,712** | **148** | **33,860** | **2,507,776** |
+
+The largest feature map contains 4,096 elements.
+
+These values are derived from the current 32 × 32 RGB configuration.
+
+Changing the input resolution or layer topology changes these values.
+
+## 5.5 Current experimental results
+
+The exported model manifest reports:
+
+| Metric | FP32 | Quantized INT8 |
+|---|---:|---:|
+| Test accuracy | 80.35% | 80.325% |
+
+The observed accuracy difference is:
+
+$$
+\Delta Accuracy = 0.025\text{ percentage points}
+$$
+
+This indicates that the current quantization approach preserves the software classification performance closely.
+
+However, the final acceptance criteria must also include:
+
+- Exact exported parameter verification.
+- Integer inference reproducibility.
+- Intermediate feature-map comparison.
+- Class-score comparison.
+- Final prediction comparison.
+
+The software results are the current baseline, not proof of FPGA equivalence.
 
 ---
 
 # 6. Fixed-Point Numerical Architecture
-
-A major PH5 challenge is translating trained floating-point parameters into hardware-compatible arithmetic.
 
 ## 6.1 Numerical pipeline
 
 ```text
 PyTorch Floating-Point Model
            |
-       Weight Export
+      Model Export
            |
-     Quantization
+    Weight Quantization
+           |
+    Bias Quantization
            |
    Integer Parameters
            |
@@ -729,84 +734,131 @@ PyTorch Floating-Point Model
     FPGA RTL Mapping
 ```
 
-The hardware and fixed-point software reference must implement the same numerical contract.
+The hardware and fixed-point reference must implement the same arithmetic contract.
 
-## 6.2 Initial numerical format
+## 6.2 Current numerical configuration
 
-The following is the starting proposal:
-
-| Data | Initial format |
+| Data | Representation |
 |---|---|
-| Input image | Unsigned INT8 |
-| Weights | Signed INT8 |
+| Input | Unsigned INT8 |
+| Weight | Signed INT8 |
 | Bias | Signed INT32 |
-| Products | Signed 16-bit |
-| Accumulator | Signed 32-bit |
-| Intermediate activations | Signed 16-bit |
-| Class scores | Signed 32-bit |
-| Predicted class | Unsigned integer |
+| Activation | Signed INT16 |
+| Accumulator | Signed INT32 |
+| Class score | Signed integer |
+| Class index | Unsigned integer |
+| Fractional bits | 7 |
 
-The final widths must be validated against the selected model and the worst-case arithmetic ranges.
+The numerical configuration is controlled by:
 
-## 6.3 Quantization
+`config/dxl_tinycnn.json`
 
-A simplified symmetric quantization scheme:
+## 6.3 Weight architecture
+
+The convolution weight layout is:
+
+`OHWI`
+
+This represents:
+
+```text
+Output Channel
+    |
+Height
+    |
+Width
+    |
+Input Channel
+```
+
+For a convolution layer:
 
 $$
-q_w =
-\mathrm{clip}
-\left(
-\mathrm{round}\left(\frac{w}{s_w}\right),
--127,127
-\right)
+W \in
+\mathbb{Z}^{C_{out}\times K_h\times K_w\times C_{in}}
 $$
 
-where:
+The fully connected layer uses a separate matrix representation.
 
-- $w$ is the original floating-point weight.
-- $s_w$ is the quantization scale.
-- $q_w$ is the quantized integer weight.
+The classifier weights are stored as:
 
-The inference result must apply the corresponding scale and requantization rules.
+$$
+W_{FC} \in
+\mathbb{Z}^{N_{out}\times N_{in}}
+$$
 
-The implementation must explicitly define:
+The current classifier has:
 
-- Rounding.
-- Saturation.
-- Signed representation.
-- Accumulator behavior.
-- Bias scaling.
-- Activation scaling.
-- Intermediate feature-map scaling.
+- 256 input features.
+- 4 output features.
+- 1,024 weights.
+- 4 biases.
 
-Do not assume that INT8 operands automatically imply an INT8 accumulator.
+The model exporter must preserve the expected tensor ordering.
 
-## 6.4 Numerical verification levels
+## 6.4 Bias and accumulator representation
 
-We will use three separate levels of comparison.
+The bias is represented using signed INT32.
+
+The current exported manifest records a bias fractional precision of 14 bits.
+
+The implementation must preserve the exact scale relationship between:
+
+- Input.
+- Weight.
+- Product.
+- Accumulator.
+- Bias.
+- Intermediate activation.
+
+The hardware must not assume that all values share the same fractional precision.
+
+## 6.5 Rounding and overflow
+
+Current numerical configuration:
+
+- Rounding: round to nearest.
+- Overflow: saturation.
+- Accumulator: signed 32-bit.
+
+The exported model specifies the rounding operation:
+
+$$
+q_{out} =
+(acc + 2^{f-1}) >> f
+$$
+
+The RTL implementation must reproduce the software reference's exact signed rounding behavior.
+
+The implementation must also verify saturation boundaries.
+
+## 6.6 Numerical verification levels
+
+Three independent inference levels are maintained.
 
 **Level 1: Floating-point reference**
 
-PyTorch inference.
+PyTorch model inference.
 
 **Level 2: Quantized software reference**
 
-Integer/fixed-point inference.
+Integer/fixed-point model inference.
 
 **Level 3: FPGA inference**
 
-RTL computation.
+RTL hardware computation.
 
-The first numerical acceptance target is:
+The main hardware acceptance condition is:
 
 $$
-\text{FPGA output} =
-\text{Fixed-point software output}
+Output_{FPGA} = Output_{Integer}
 $$
 
-for all tested intermediate values and final class scores, subject to the explicitly defined arithmetic contract.
+for the tested intermediate values and final class scores under the same arithmetic contract.
 
-Floating-point and quantized models may differ slightly. That difference must be measured rather than hidden.
+Floating-point and integer results may differ.
+
+That difference must be measured separately.
 
 ---
 
@@ -814,174 +866,174 @@ Floating-point and quantized models may differ slightly. That difference must be
 
 ## 7.1 Layer scheduler
 
-PH5 introduces a layer scheduler responsible for executing the network.
+The layer scheduler is responsible for executing the configured CNN.
 
 It must:
 
 1. Read the active layer configuration.
-2. Configure the convolution engine.
-3. Load or select the corresponding weights.
-4. Read the input feature map.
-5. Execute convolution.
-6. Apply bias.
-7. Execute activation.
-8. Execute pooling when configured.
+2. Select the layer type.
+3. Configure the compute engine.
+4. Select the corresponding input feature map.
+5. Select the appropriate weights and biases.
+6. Execute convolution or fully connected computation.
+7. Apply the configured activation.
+8. Apply pooling when configured.
 9. Write the resulting feature map.
 10. Advance to the next layer.
-11. Trigger the classifier after the final feature extraction stage.
+11. Trigger classification after feature extraction.
 
-The scheduler must not contain hardcoded assumptions about one particular layer.
+The scheduler must use the generated layer configuration rather than hardcoding `conv1`, `conv2`, `conv3`, or `conv4`.
 
-## 7.2 Convolution engine
+## 7.2 Reusable convolution engine
 
-The PH4 convolution engine becomes the foundation.
+The PH4 convolution engine becomes the foundation of PH5.
 
-The following capabilities must be preserved or extended:
+The engine must support:
 
 - Configurable input channels.
 - Configurable output channels.
-- Configurable kernel dimensions.
+- Configurable kernel height and width.
 - Configurable stride.
 - Configurable padding.
 - Signed weights.
 - Bias addition.
-- Multi-channel accumulation.
-- Feature-map addressing.
+- Multichannel accumulation.
+- Configurable feature-map dimensions.
 
-The convolution operation is:
+The same convolution engine must execute all four convolution layers.
+
+The layer configuration changes between executions, but the underlying compute architecture remains reusable.
+
+## 7.3 MAC architecture
+
+The initial PH5 architecture prioritizes resource efficiency.
+
+### Stage 1: Sequential reusable MAC
+
+One MAC datapath executes the required multiplication and accumulation operations over multiple cycles.
+
+Advantages:
+
+- Lower resource utilization.
+- Reusable compute hardware.
+- Simpler numerical verification.
+- Reduced multiplier count.
+- Suitable for the initial Spartan-7 implementation.
+
+### Stage 2: Controlled parallelism
+
+Multiple MAC lanes may be introduced after the sequential implementation is verified.
+
+Potential benefits:
+
+- Higher throughput.
+- Lower inference latency.
+
+Trade-offs:
+
+- Higher DSP utilization.
+- Higher memory bandwidth requirements.
+- More complex control.
+- Increased resource consumption.
+
+The final architecture must be selected using measured synthesis and implementation results.
+
+## 7.4 Multichannel convolution
+
+For each output channel, the convolution engine accumulates contributions from every input channel.
 
 $$
 O(y,x,o)=
 b_o+
-\sum_{c=0}^{C_{in}-1}
-\sum_{i=0}^{K_h-1}
-\sum_{j=0}^{K_w-1}
-X(yS_h+i-P_h,xS_w+j-P_w,c)
-W(i,j,c,o)
+\sum_c
+\sum_i
+\sum_j
+X(yS+i-P,xS+j-P,c)
+W(o,i,j,c)
 $$
 
-The actual implementation must handle boundary conditions according to the configured padding mode.
+The implementation must preserve the configured tensor ordering.
 
-## 7.3 MAC architecture
+Channel accumulation must be completed before applying the output activation.
 
-The existing PH4 MAC is a reusable foundation.
+## 7.5 Feature-map memory
 
-PH5 should initially prioritize correctness and resource efficiency rather than immediately building a large parallel MAC array.
+PH5 requires intermediate feature-map storage.
 
-Recommended implementation strategy:
-
-**Stage 1: Single-MAC sequential architecture**
-
-One MAC datapath performs the required multiply-accumulate operations over multiple cycles.
-
-Advantages:
-
-- Lower hardware resource requirements.
-- Easier numerical verification.
-- Suitable for the initial small CNN.
-
-**Stage 2: Controlled parallelism**
-
-Investigate multiple MAC lanes.
-
-Advantages:
-
-- Higher throughput.
-- Potentially lower inference latency.
-
-Disadvantages:
-
-- More DSP usage.
-- More complex memory bandwidth requirements.
-- More difficult scheduling.
-- Higher resource consumption.
-
-The final decision must be based on measured synthesis and implementation results.
-
-## 7.4 Feature-map memory
-
-A multilayer CNN needs intermediate storage.
-
-The architecture must support at least two logical feature-map buffers.
+The initial architecture uses two logical feature-map buffers.
 
 ```text
-              FEATURE MAP A
-                    |
-              CNN Layer N
-                    |
-                    v
-              FEATURE MAP B
-                    |
-             Activation / Pooling
-                    |
-                    v
-              CNN Layer N+1
-                    |
-                    v
-              FEATURE MAP A
+             FEATURE MAP A
+                   |
+              CNN LAYER N
+                   |
+                   v
+             FEATURE MAP B
+                   |
+            Activation / Pooling
+                   |
+                   v
+              CNN LAYER N+1
+                   |
+                   v
+             FEATURE MAP A
 ```
 
-This ping-pong arrangement avoids overwriting data that is still being consumed.
+The buffers must support changing feature-map dimensions between layers.
 
-The initial implementation can use sequential buffer reuse.
+Double buffering is not initially mandatory.
 
-Double buffering is an optional performance extension, not an initial mandatory feature.
+Memory capacity must be derived from the configured architecture.
 
-Memory capacity must be calculated from the configured dimensions and channel counts.
+The largest feature map in the current model contains 4,096 elements.
 
-The implementation must also account for actual BRAM width/depth constraints and memory-port requirements.
+The actual memory implementation must be evaluated against the XC7S25 BRAM and distributed RAM resources.
 
-## 7.5 Weight and bias storage
+## 7.6 Weight and bias storage
 
-Weights must be independent of the convolution engine.
-
-The existing PH4 external coefficient ROM interface should evolve into a more general model-weight interface.
+Model parameters must remain independent of the compute engine.
 
 Required capabilities:
 
+- Layer selection.
 - Weight addressing.
 - Bias addressing.
-- Layer selection.
 - Output-channel selection.
 - Kernel-coordinate selection.
-- Model parameter loading.
-- Valid parameter-range checks.
+- Input-channel selection.
+- Parameter-range validation.
 
-Initially, weights may be initialized through generated memory files.
+Initial implementation:
 
-Later, model loading through UART can be enabled.
+Generated model parameter files and memory initialization.
 
-This keeps the compute engine independent of a particular model.
+Future extension:
 
-## 7.6 ReLU hardware
+Model parameter loading through UART.
 
-ReLU is:
+The model manifest must identify the parameter files and their corresponding layer configurations.
+
+## 7.7 Activation hardware
+
+Initial supported activation:
+
+ReLU.
 
 $$
 ReLU(x)=\max(0,x)
 $$
 
-This is comparatively inexpensive in hardware.
+ReLU can be implemented through sign detection and zero selection.
 
-It can be implemented using a sign-bit check and a zero-selection path.
+Activation behavior is configured independently for each layer.
 
-The architecture must support configurable activation behavior.
+Unsupported activation types must be rejected by the configuration validator.
 
-Initial PH5 scope:
+## 7.8 Pooling hardware
 
-- ReLU.
-- Activation disabled.
+Initial pooling operation:
 
-Other activations can remain future extensions unless required by the selected model.
-
-## 7.7 Pooling hardware
-
-Initial pooling target:
-
-Max pooling with:
-
-- Kernel: 2×2.
-- Stride: 2.
+MaxPool 2 × 2 with stride 2.
 
 $$
 P(y,x)=
@@ -994,781 +1046,607 @@ X(2y+1,2x+1)
 \end{pmatrix}
 $$
 
-Pooling must be configurable independently of the convolution engine.
+The current model applies this pooling operation after every convolution layer.
 
-Average pooling may be investigated later if the selected architecture requires it.
+The pooling unit must receive its dimensions from the active layer configuration.
 
-## 7.8 Fully connected classifier
+Average pooling remains a possible extension.
 
-The final classification stage converts the extracted features into class scores.
+## 7.9 Fully connected classifier
 
-$$
-z_k =
-b_k+\sum_{i=0}^{N-1}x_iw_{i,k}
-$$
+The classifier receives the flattened output of the final convolution layer.
 
-The classifier must produce one score per class.
-
-The final prediction is:
+Current configuration:
 
 $$
-\hat{y}=\mathrm{argmax}_k(z_k)
+2\times2\times64=256
 $$
 
-The FPGA does not need to calculate softmax to determine the predicted class because softmax preserves the ordering of logits.
+The classifier computes:
 
-This saves unnecessary hardware.
+$$
+y_o=b_o+\sum_{i=0}^{255}x_iW_{o,i}
+$$
 
-Softmax can remain a host-side reporting operation.
+for four output classes.
 
-The output packet should contain:
+The classifier must support configurable input and output feature counts.
 
-- Predicted class index.
-- Model identifier or version.
-- Inference status.
-- Optional class scores.
-- Optional diagnostic information.
+## 7.10 Argmax
 
----
+The classification engine selects the largest class score.
 
-# 8. Host-to-FPGA Communication Architecture
+$$
+class_{predicted}=
+\operatorname{argmax}(y_0,y_1,y_2,y_3)
+$$
 
-PH5 introduces a real inference communication protocol.
+The initial implementation returns a class index.
 
-The PH4 echo and convolution transport are useful foundations, but they are not a complete CNN packet protocol.
+The host software maps that index to:
 
-## 8.1 Packet protocol
-
-A new packet format should support:
-
-- Packet synchronization.
-- Packet type.
-- Payload length.
-- Sequence number.
-- Payload.
-- Error detection.
-
-Proposed conceptual structure:
-
-```text
-+------------+------------+------------+
-| Sync       | Packet Type| Sequence   |
-+------------+------------+------------+
-| Payload Length          | Flags      |
-+--------------------------------------+
-| Payload ...                           |
-+--------------------------------------+
-| CRC / Checksum                        |
-+--------------------------------------+
-```
-
-Exact field widths and CRC selection must be finalized during the protocol work package.
-
-## 8.2 Required packet types
-
-| Packet type | Purpose |
+| Index | Class |
 |---|---|
-| `PING` | Connection check |
-| `CONFIG` | Configure inference parameters |
-| `MODEL_INFO` | Identify model |
-| `MODEL_DATA` | Transfer model parameters |
-| `IMAGE_DATA` | Transfer image data |
-| `INFER_START` | Start inference |
-| `INFER_STATUS` | Report execution status |
-| `CLASS_RESULT` | Return prediction |
-| `ERROR` | Report failures |
+| 0 | Cat |
+| 1 | Dog |
+| 2 | Deer |
+| 3 | Horse |
 
-The initial implementation should support a stop-and-wait transfer mechanism.
-
-Do not assume that the existing 16-entry FIFO can safely receive an entire image or model without controlled buffering.
-
-## 8.3 Input transfer
-
-The target architecture transfers image data directly into the FPGA input-memory subsystem.
-
-```text
-Python Image
-     |
-Preprocessing
-     |
-Quantization
-     |
-Packetization
-     |
-UART
-     |
-FPGA Packet Controller
-     |
-Input Memory
-     |
-CNN Scheduler
-```
-
-The existing UART modules should be reused.
-
-The new packet controller should provide explicit error handling and flow control.
-
-## 8.4 Result transfer
-
-The initial PH5 classification interface should return the class index and status.
-
-Optionally, it can also return the complete class-score vector.
-
-Full intermediate feature-map transfer should be supported as a diagnostic capability where practical.
-
-It should not be mandatory for every normal inference operation.
+Returning the complete class-score vector is an optional diagnostic feature.
 
 ---
 
-# 9. PH5 Project Directory Structure
+# 8. Memory Architecture
 
-The new project must be created independently:
+## 8.1 Memory hierarchy
 
-`projects/5_dxl_tinycnn/`
+The CNN requires three principal storage categories.
 
-PH4 must remain intact.
+| Memory | Contents |
+|---|---|
+| Input memory | RGB input image |
+| Feature memory | Intermediate activations |
+| Parameter memory | Weights and biases |
 
-Proposed directory structure:
+Output memory stores the final class scores and inference status.
+
+## 8.2 Input memory
+
+The current input image contains:
+
+$$
+32\times32\times3=3072
+$$
+
+elements.
+
+At 8 bits per pixel:
+
+$$
+3072\text{ bytes}
+$$
+
+Input data uses HWC ordering.
+
+The image is transmitted in row-major order.
+
+## 8.3 Feature-map memory
+
+The feature-map storage must support all intermediate layers.
+
+Current feature-map sizes:
+
+| Stage | Elements |
+|---|---:|
+| Input | 3,072 |
+| Conv1 output | 4,096 |
+| Conv2 output | 2,048 |
+| Conv3 output | 512 |
+| Conv4 output | 256 |
+| Classifier output | 4 |
+
+The largest feature map is the first convolution output.
+
+Feature-map addressing must be generated from the active layer dimensions.
+
+## 8.4 Parameter memory
+
+Current parameter requirements:
+
+| Layer | Parameters |
+|---|---:|
+| Conv1 | 448 |
+| Conv2 | 4,640 |
+| Conv3 | 9,248 |
+| Conv4 | 18,496 |
+| Classifier | 1,028 |
+| Total | 33,860 |
+
+Weights and biases must have separate addressing or an explicitly documented combined layout.
+
+## 8.5 Memory architecture decision
+
+The initial implementation uses reusable feature-map buffers and parameter storage.
+
+The final memory architecture must be evaluated using:
+
+- BRAM utilization.
+- Distributed RAM utilization.
+- Memory port requirements.
+- Read/write latency.
+- Address width.
+- Buffer reuse.
+- Weight access bandwidth.
+
+The configuration's theoretical memory requirements must not be mistaken for actual FPGA resource utilization.
+
+---
+
+# 9. Communication and Host Interface
+
+## 9.1 UART communication
+
+The initial transport configuration is:
+
+| Parameter | Value |
+|---|---|
+| Protocol | UART |
+| Baud rate | 115200 |
+| Data bits | 8 |
+| Stop bits | 1 |
+| Parity | None |
+| Payload order | Row-major |
+| Byte order | Little-endian |
+| Chunk size | 64 bytes |
+
+## 9.2 Packet architecture
+
+The packet protocol contains:
 
 ```text
-projects/
-|
-+-- 4_dxl_tinycnn/
-|   +-- Existing PH4 implementation
-|
-+-- 5_dxl_tinycnn/
-    |
-    +-- config/
-    |   +-- dxl_tinycnn.json
-    |   +-- config_schema.json
-    |   +-- model_config.json
-    |
-    +-- constraints/
-    |   +-- Cmod-S7-25-Master.xdc
-    |
-    +-- docs/
-    |   +-- architecture.md
-    |   +-- model_specification.md
-    |   +-- numerical_contract.md
-    |   +-- packet_protocol.md
-    |
-    +-- ml/
-    |   +-- datasets/
-    |   +-- notebooks/
-    |   +-- src/
-    |   |   +-- dataset.py
-    |   |   +-- model.py
-    |   |   +-- train.py
-    |   |   +-- evaluate.py
-    |   |   +-- export.py
-    |   |   +-- quantize.py
-    |   |   +-- fixed_point_reference.py
-    |   |
-    |   +-- checkpoints/
-    |   +-- exported/
-    |
-    +-- host/
-    |   +-- config/
-    |   +-- scripts/
-    |   +-- notebooks/
-    |   +-- images/
-    |   +-- protocol/
-    |   +-- inference/
-    |
-    +-- model/
-    |   +-- weights/
-    |   +-- biases/
-    |   +-- metadata/
-    |   +-- generated/
-    |
-    +-- rtl/
-    |   +-- common/
-    |   |   +-- generated/
-    |   |
-    |   +-- communication/
-    |   |   +-- uart_rx.v
-    |   |   +-- uart_tx.v
-    |   |   +-- packet_rx.v
-    |   |   +-- packet_tx.v
-    |   |
-    |   +-- memory/
-    |   |   +-- input_buffer.v
-    |   |   +-- feature_buffer.v
-    |   |   +-- weight_memory.v
-    |   |   +-- bias_memory.v
-    |   |
-    |   +-- convolution/
-    |   |   +-- line_buffer.v
-    |   |   +-- window_generator.v
-    |   |   +-- convolution_engine.v
-    |   |
-    |   +-- compute/
-    |   |   +-- mac.v
-    |   |   +-- bias_adder.v
-    |   |   +-- relu.v
-    |   |   +-- max_pool.v
-    |   |   +-- fully_connected.v
-    |   |   +-- argmax.v
-    |   |
-    |   +-- control/
-    |   |   +-- layer_scheduler.v
-    |   |   +-- inference_controller.v
-    |   |
-    |   +-- top/
-    |       +-- dxl_tinycnn_top.v
-    |
-    +-- simulation/
-    |   +-- testbench/
-    |   +-- scripts/
-    |   +-- vectors/
-    |   +-- waveform/
-    |
-    +-- reference/
-    |   +-- inputs/
-    |   +-- outputs/
-    |   +-- golden_vectors/
-    |   +-- intermediate_features/
-    |
-    +-- reports/
-    |   +-- ml/
-    |   +-- quantization/
-    |   +-- simulation/
-    |   +-- synthesis/
-    |   +-- implementation/
-    |   +-- inference/
-    |
-    +-- vivado/
-        +-- 5_dxl_tinycnn/
++---------+-------------+----------+
+| Sync    | Packet Type | Sequence |
++---------+-------------+----------+
+| Payload Length                  |
++---------------------------------+
+| Payload                         |
++---------------------------------+
+| Checksum                        |
++---------------------------------+
 ```
 
-The actual RTL module decomposition may be adjusted during implementation, but the separation between ML, host software, hardware, model parameters, and verification must be preserved.
+Initial packet types:
+
+| Type | Description |
+|---|---|
+| 1 | Image |
+| 2 | Inference request |
+| 3 | Classification result |
+| 4 | Status |
+| 5 | Error |
+
+## 9.3 Model parameter transfer
+
+The initial configuration uses:
+
+`weight_transfer: false`
+
+This means model weights are not currently expected to be transferred through the UART packet interface.
+
+The first implementation may use generated memory initialization files.
+
+Runtime model loading through UART remains a future extension.
+
+The communication architecture must not assume that image transfer automatically implies model parameter transfer.
+
+## 9.4 Host workflow
+
+```text
+Python
+  |
+Load RGB Image
+  |
+Preprocess and Resize
+  |
+Serialize Input
+  |
+UART Transfer
+  |
+FPGA Input Memory
+  |
+Inference Request
+  |
+FPGA CNN Execution
+  |
+Classification Result
+  |
+Python Reconstruction
+  |
+Compare Against Reference
+```
+
+Python must not execute the CNN inference on behalf of the FPGA.
 
 ---
 
 # 10. Detailed PH5 Work Packages
 
-PH5 will be divided into work packages with measurable acceptance criteria.
+PH5 is divided into engineering work packages with measurable acceptance criteria.
 
 ## WP00: PH4 Inheritance and Baseline Audit
 
-**Objective:** Establish a reliable starting point.
-
-Tasks:
-
-1. Review PH4 source files.
-2. Identify reusable RTL modules.
-3. Verify the PH4 configuration.
-4. Preserve existing notebooks.
-5. Preserve the PH4 golden vectors.
-6. Identify limitations in the existing UART transport.
-7. Record the Vivado baseline.
-8. Create the new PH5 directory.
+**Objective:** Preserve the existing PH4 implementation.
 
 Deliverables:
 
 - PH4 inheritance report.
 - Reuse matrix.
 - PH5 initial directory.
-- Baseline configuration.
+- Verified baseline configuration.
 
 Acceptance criteria:
 
 - PH4 remains buildable.
 - PH5 is independent.
-- Existing PH4 tests remain available.
-- No existing PH4 evidence is lost.
+- Existing regression tests remain available.
 
 ## WP01: Master Configuration System
 
-**Objective:** Make the complete project configuration-driven.
+**Objective:** Establish a centralized configurable architecture.
 
 Tasks:
 
 1. Define the master JSON schema.
-2. Build a configuration validator.
+2. Implement configuration validation.
 3. Implement derived dimension calculations.
-4. Generate the RTL configuration header.
-5. Generate Python configuration objects.
-6. Generate testbench parameters.
-7. Validate layer connectivity.
-8. Validate memory capacity.
-9. Validate supported numerical widths.
-10. Generate a configuration summary report.
+4. Generate global Verilog configuration.
+5. Generate SystemVerilog layer configuration.
+6. Validate layer connectivity.
+7. Validate parameter counts.
+8. Validate memory requirements.
+9. Generate configuration summaries.
 
 Acceptance criteria:
 
-- One authoritative configuration.
-- No duplicated manually maintained dimensions.
-- Changing image dimensions updates derived dimensions.
-- Invalid configurations fail before Vivado synthesis.
-- Configuration consistency tests pass.
+- One authoritative JSON configuration.
+- Both generated files match the master JSON.
+- Layer count is derived automatically.
+- Layer dimensions are consistent.
+- Invalid configurations fail before synthesis.
 
 ## WP02: Software CNN Baseline
 
-**Objective:** Develop the first software classification model.
+**Objective:** Establish the four-class software model.
 
 Tasks:
 
-1. Establish the four-class dataset.
-2. Audit dataset licensing and class distribution.
-3. Build the preprocessing pipeline.
-4. Implement a small custom CNN.
+1. Establish the dataset.
+2. Inspect class distribution.
+3. Implement preprocessing.
+4. Develop CNN architecture.
 5. Train the model.
-6. Record training and validation curves.
-7. Evaluate test accuracy.
-8. Save the model checkpoint.
-9. Export model metadata.
-10. Benchmark software inference.
-
-In parallel:
-
-- Investigate pretrained models.
-- Evaluate their computational complexity.
-- Compare transfer learning with custom training.
+6. Evaluate test accuracy.
+7. Save the checkpoint.
+8. Export model metadata.
 
 Acceptance criteria:
 
 - Reproducible training.
-- Defined train/validation/test split.
+- Documented dataset.
 - Saved model checkpoint.
-- Measured classification accuracy.
-- Inference produces the expected class-score vector.
-- Architecture can be exported into a documented model specification.
-
-The target is not an arbitrary accuracy number before dataset evaluation. We should establish a measured baseline first, then set a defensible improvement target.
+- Measured evaluation metrics.
+- Exportable model architecture.
 
 ## WP03: Model Export and Quantization
 
-**Objective:** Convert the software model into an FPGA-compatible representation.
+**Objective:** Produce hardware-compatible parameters.
 
 Tasks:
 
-1. Extract weights and biases.
-2. Define tensor ordering.
-3. Define layer metadata.
-4. Implement weight quantization.
-5. Implement activation quantization.
+1. Extract convolution weights.
+2. Extract classifier weights.
+3. Extract biases.
+4. Define tensor ordering.
+5. Implement weight quantization.
 6. Implement bias conversion.
-7. Implement fixed-point software inference.
-8. Compare floating-point and quantized inference.
-9. Generate hardware-readable parameter files.
-10. Record quantization error.
+7. Implement fixed-point inference.
+8. Compare FP32 and integer inference.
+9. Generate parameter files.
+10. Generate model manifest.
 
 Acceptance criteria:
 
-- Every parameter has a documented address and representation.
-- All weights and biases are exported.
-- Fixed-point software inference works independently.
-- Quantized inference produces a valid classification result.
-- The exported model matches the declared configuration.
+- Every parameter is exported.
+- Parameter counts match configuration.
+- Tensor ordering is documented.
+- Integer inference is reproducible.
+- Quantization error is measured.
 
 ## WP04: Model Memory and Parameter Management
 
-**Objective:** Support multiple CNN layers and their parameters.
+**Objective:** Establish reusable parameter storage.
 
 Tasks:
 
-1. Design weight addressing.
-2. Design bias addressing.
-3. Implement layer selection.
-4. Implement parameter memory.
+1. Define weight addressing.
+2. Define bias addressing.
+3. Implement parameter memory.
+4. Implement layer selection.
 5. Support generated initialization files.
-6. Validate parameter addresses.
+6. Verify parameter addresses.
 7. Verify memory capacity.
-8. Integrate the existing coefficient interface where practical.
 
 Acceptance criteria:
 
-- Multiple layer parameter sets can be addressed.
-- No layer accesses another layer's parameters unintentionally.
-- Address boundaries are verified.
-- Model memory usage is reported.
+- All layer parameters are independently addressable.
+- No parameter address exceeds its allocated range.
+- Memory contents match exported model parameters.
 
-## WP05: Multichannel Convolution Engine
+## WP05: Multichannel Convolution
 
-**Objective:** Extend the PH4 convolution engine for CNN feature maps.
+**Objective:** Extend the existing convolution engine.
 
 Tasks:
 
-1. Extend input-channel support.
-2. Extend output-channel support.
-3. Support configurable kernels.
-4. Support stride and padding.
-5. Support bias addition.
-6. Support multiple output channels.
-7. Preserve signed arithmetic.
-8. Integrate weight addressing.
-9. Verify feature-map dimensions.
-10. Measure resource utilization.
+1. Support multiple input channels.
+2. Support multiple output channels.
+3. Implement channel accumulation.
+4. Implement configurable kernel dimensions.
+5. Integrate bias addition.
+6. Verify output dimensions.
+7. Compare against the software reference.
 
 Acceptance criteria:
 
-- Multichannel convolution passes numerical comparison.
-- Multiple output channels are verified.
-- Kernel dimensions are configuration-driven.
-- No unintended arithmetic overflow occurs.
-- Existing PH4 single-layer behavior remains a regression test.
+- All four convolution configurations are supported.
+- Intermediate convolution outputs match the reference.
+- Accumulation and overflow behavior are verified.
 
-## WP06: Feature Memory and Layer Scheduling
+## WP06: Layer Scheduling and Feature Memory
 
-**Objective:** Execute multiple CNN layers sequentially.
+**Objective:** Execute multiple convolution layers sequentially.
 
 Tasks:
 
-1. Design intermediate feature-map memory.
-2. Implement feature-map addressing.
-3. Implement input/output buffer selection.
-4. Develop layer scheduler.
-5. Implement layer completion signals.
-6. Implement feature-map handoff.
-7. Handle memory read latency.
-8. Validate sequential layer execution.
+1. Implement layer configuration loading.
+2. Implement layer scheduler.
+3. Implement feature-map addressing.
+4. Implement reusable feature buffers.
+5. Implement layer transitions.
+6. Verify buffer reuse.
 
 Acceptance criteria:
 
-- At least two consecutive convolution layers execute correctly.
-- Intermediate outputs are stored and retrieved correctly.
-- Layer scheduling is deterministic.
-- Buffer addresses do not overlap incorrectly.
-- The scheduler supports configuration-derived dimensions.
+- Multiple layers execute sequentially.
+- Input and output feature maps are correctly addressed.
+- Intermediate results match the software reference.
 
 ## WP07: Activation and Pooling
 
-**Objective:** Introduce essential CNN operations.
+**Objective:** Implement configurable post-processing.
 
 Tasks:
 
 1. Implement ReLU.
-2. Verify signed-value behavior.
-3. Implement configurable activation enable.
-4. Implement 2×2 max pooling.
-5. Support configurable pooling stride.
-6. Verify output dimensions.
-7. Integrate activation and pooling into the layer pipeline.
+2. Implement max pooling.
+3. Integrate activation and pooling into layer execution.
+4. Verify output dimensions.
+5. Compare intermediate feature maps.
 
 Acceptance criteria:
 
-- ReLU handles positive, negative, and zero inputs.
-- Max pooling returns correct results.
-- Pooling dimensions are correct.
-- Software and RTL intermediate feature maps agree.
+- ReLU matches the reference.
+- MaxPool matches the reference.
+- Layer dimensions remain consistent.
 
-## WP08: Fully Connected Classifier
+## WP08: Classifier and Argmax
 
-**Objective:** Transform the final feature vector into class scores.
+**Objective:** Implement final classification.
 
 Tasks:
 
-1. Flatten the final feature map.
-2. Implement fully connected MAC execution.
-3. Implement bias addition.
-4. Store class scores.
+1. Implement feature flattening.
+2. Implement fully connected MAC operations.
+3. Implement classifier bias.
+4. Implement class-score output.
 5. Implement argmax.
-6. Map predicted index to the configured class list.
-7. Verify tie-handling behavior.
+6. Verify predicted class.
 
 Acceptance criteria:
 
-- The classifier supports the configured number of classes.
-- All class scores are verified against the fixed-point reference.
-- Predicted class index is correct.
-- The class mapping is configuration-driven.
+- Four class scores are generated.
+- Scores match the integer reference.
+- Predicted class matches the software model.
 
-## WP09: Packet Protocol and Input Integration
+## WP09: Packet and Input Integration
 
-**Objective:** Establish structured host-to-FPGA inference communication.
+**Objective:** Connect host communication with inference hardware.
 
 Tasks:
 
-1. Specify packet structure.
-2. Implement packet reception.
-3. Implement payload-length checking.
-4. Implement sequence checking.
-5. Implement CRC or checksum validation.
-6. Implement image transfer.
-7. Implement image memory loading.
-8. Implement inference-start command.
-9. Implement error responses.
-10. Implement classification-result transmission.
+1. Integrate packet controller.
+2. Integrate input memory.
+3. Implement image packet handling.
+4. Implement inference request handling.
+5. Implement classification result transmission.
+6. Validate invalid packets.
 
 Acceptance criteria:
 
-- Valid packets are accepted.
-- Invalid packets are rejected.
-- Partial transfers are handled safely.
-- Payload corruption is detected.
-- Image data reaches the correct input-memory addresses.
-- Classification results can be reconstructed by Python.
+- Image data reaches FPGA memory.
+- Inference can be initiated.
+- Classification results return correctly.
 
-## WP10: Complete CNN Integration
+## WP10: Complete Multilayer Inference
 
-**Objective:** Connect the complete model into one inference system.
-
-Target pipeline:
-
-```text
-IMAGE
-  |
-INPUT MEMORY
-  |
-CONVOLUTION 1
-  |
-BIAS + RELU
-  |
-POOLING
-  |
-CONVOLUTION 2
-  |
-BIAS + RELU
-  |
-POOLING
-  |
-FEATURE EXTRACTION
-  |
-FULLY CONNECTED
-  |
-ARGMAX
-  |
-CLASSIFICATION RESULT
-```
+**Objective:** Integrate all CNN components.
 
 Tasks:
 
-1. Integrate all required RTL modules.
-2. Load model parameters.
-3. Execute the configured layer sequence.
-4. Store intermediate features.
-5. Generate final class scores.
-6. Return the predicted class.
-7. Verify complete inference.
+1. Integrate layer scheduler.
+2. Integrate parameter memory.
+3. Integrate feature-map buffers.
+4. Integrate convolution.
+5. Integrate activation and pooling.
+6. Integrate classifier.
+7. Integrate argmax.
+8. Verify complete inference.
 
 Acceptance criteria:
 
-- At least one complete multilayer model executes in RTL simulation.
-- FPGA results agree with the fixed-point software reference.
-- All intermediate layers can be independently checked.
-- Classification output is correct for the regression dataset.
+- Complete five-layer inference executes.
+- Intermediate results match the reference.
+- Final class scores match the reference.
+- Predicted class matches the reference.
 
-## WP11: Verification, Synthesis and Optimization
+## WP11: Synthesis and Optimization
 
-**Objective:** Establish implementation quality.
+**Objective:** Evaluate the design on the Spartan-7.
 
 Tasks:
 
-1. Create unit testbenches.
-2. Create integration testbench.
-3. Compare against fixed-point reference.
-4. Test multiple images.
-5. Test multiple configurations.
-6. Run Vivado synthesis.
-7. Run implementation.
-8. Generate bitstream.
-9. Record utilization.
-10. Record timing.
-11. Record memory utilization.
-12. Investigate bottlenecks.
-13. Optimize MAC scheduling and memory access.
-
-Metrics:
-
-- LUT usage.
-- Flip-flop usage.
-- DSP usage.
-- BRAM usage.
-- Maximum operating frequency.
-- Inference clock cycles.
-- Inference latency.
-- Throughput.
-- Model parameter count.
-- Numerical error.
-- Classification agreement.
+1. Run synthesis.
+2. Evaluate LUT utilization.
+3. Evaluate FF utilization.
+4. Evaluate DSP utilization.
+5. Evaluate BRAM utilization.
+6. Perform timing analysis.
+7. Optimize critical paths.
+8. Investigate controlled parallelism.
 
 Acceptance criteria:
 
-- No unexplained simulation mismatches.
-- No unresolved implementation errors.
-- Timing requirements are met under the declared constraints.
-- Resource usage is documented.
-- A reproducible bitstream is generated.
+- Synthesis succeeds.
+- Timing constraints are met.
+- Resource utilization is documented.
+- Implementation results are reproducible.
 
 ## WP12: PH5 Closure
 
-**Objective:** Consolidate the completed accelerator.
+**Objective:** Complete and document the functional accelerator.
 
 Deliverables:
 
-- Final architecture document.
-- Configuration specification.
-- Model specification.
-- Software training report.
-- Quantization report.
-- RTL verification report.
-- Synthesis and implementation report.
-- Inference comparison report.
+- Final architecture documentation.
+- Verified model export.
+- Verified RTL.
+- Software reference.
+- Verification reports.
+- Synthesis reports.
+- Implementation reports.
 - PH5 merge report.
 
-The final closure must explicitly identify implemented features, deferred features, and remaining limitations.
+Acceptance criteria:
+
+- Complete inference pipeline works.
+- Numerical comparison passes.
+- Hardware results are documented.
+- All mandatory PH5 deliverables are available.
 
 ---
 
-# 11. Verification Strategy
+# 11. Verification Architecture
 
-PH5 will use a layered verification strategy.
+## 11.1 Verification levels
 
-## 11.1 Unit-level verification
+Verification is divided into four levels.
 
-Each hardware block is tested independently.
-
-| Module | Required tests |
+| Level | Scope |
 |---|---|
-| MAC | Signed multiplication, accumulation, overflow |
-| Weight memory | Addressing and read latency |
-| Feature memory | Read/write and boundaries |
-| Convolution | Multiple kernels and channels |
-| ReLU | Negative, zero, positive |
-| Pooling | Max selection and boundaries |
-| Fully connected | Weight accumulation |
-| Argmax | Correct class selection |
-| Scheduler | Layer sequencing |
-| Packet receiver | Valid and invalid packets |
+| Unit | Individual RTL modules |
+| Layer | Complete CNN layer |
+| Network | Complete multilayer CNN |
+| Integration | Host-to-FPGA inference |
 
-## 11.2 Integration verification
+## 11.2 Intermediate verification
 
-The complete RTL model must be compared against the fixed-point Python reference.
+Each layer must be independently verifiable.
 
-Comparison stages:
+The expected verification sequence is:
 
-1. Input image.
-2. First convolution.
-3. First activation.
-4. First pooling.
-5. Subsequent convolution.
-6. Final feature vector.
-7. Class scores.
-8. Predicted class.
+```text
+Input Image
+    |
+Conv1 Reference
+    |
+Conv1 RTL Comparison
+    |
+Conv2 Reference
+    |
+Conv2 RTL Comparison
+    |
+Conv3 Reference
+    |
+Conv3 RTL Comparison
+    |
+Conv4 Reference
+    |
+Conv4 RTL Comparison
+    |
+Classifier Comparison
+    |
+Final Prediction Comparison
+```
 
-This makes debugging much easier than comparing only the final classification.
+This allows errors to be localized to a particular layer.
 
-## 11.3 Golden-vector strategy
+## 11.3 Numerical acceptance
 
-PH4 golden vectors must remain intact.
+The primary numerical target is exact integer agreement between the FPGA and the fixed-point software reference.
 
-PH5 will add:
+Verification must cover:
 
-- Model-specific input vectors.
-- Quantized weight vectors.
-- Intermediate feature-map vectors.
-- Fully connected output vectors.
-- Final class predictions.
+- Convolution accumulation.
+- Bias addition.
+- ReLU.
+- Pooling.
+- Feature-map addressing.
+- Fully connected computation.
+- Class scores.
+- Argmax.
 
-Every vector must identify:
+The floating-point model is used for accuracy evaluation.
 
-- Configuration version.
-- Model version.
-- Input image.
-- Quantization format.
-- Expected output.
-- Numerical comparison policy.
-
-## 11.4 Classification verification
-
-Two separate measurements are required.
-
-**Numerical agreement**
-
-$$
-\text{FPGA logits} \quad \text{vs.} \quad
-\text{Fixed-point software logits}
-$$
-
-**Classification agreement**
-
-$$
-\hat y_{FPGA}=\hat y_{software}
-$$
-
-The first measures arithmetic correctness.
-
-The second measures inference consistency.
-
-Classification accuracy against the dataset's ground-truth labels is a third, separate metric.
-
-These three measurements must not be confused.
+The integer model is the hardware numerical reference.
 
 ---
 
-# 12. Resource and Performance Strategy
+# 12. Performance and Resource Evaluation
 
-The Cmod S7-25 is a resource-constrained FPGA.
+The FPGA implementation must be evaluated using measured results.
 
-PH5 must prioritize architecture efficiency.
+Important metrics:
 
-## 12.1 Hardware resources
+| Metric | Purpose |
+|---|---|
+| LUT | Logic utilization |
+| FF | Register utilization |
+| DSP | Multiplier utilization |
+| BRAM | Block memory utilization |
+| WNS | Timing margin |
+| Inference cycles | Execution cost |
+| Inference latency | End-to-end hardware latency |
+| Throughput | Inferences per unit time |
+| Power | Optional power evaluation |
 
-The XC7S25 device provides approximately:
+The current model requires approximately 2.51 million MAC operations per inference.
 
-| Resource | Available |
-|---|---:|
-| Slice LUTs | 14,600 |
-| Slice registers | 29,200 |
-| DSP slices | 80 |
-| Block RAM | 45 BRAM tiles |
+A sequential MAC architecture will require multiple clock cycles per inference.
 
-These are device capacities, not PH5 resource budgets.
+The actual cycle count depends on:
 
-Actual available resources must be checked against the implementation reports and the existing PH4 baseline.
+- MAC scheduling.
+- Memory latency.
+- Feature-map access.
+- Weight access.
+- Control overhead.
+- Pooling implementation.
 
-## 12.2 Initial architectural strategy
-
-Recommended:
-
-- INT8 weights.
-- INT8 input pixels.
-- Controlled fixed-point activation widths.
-- 32-bit accumulation initially.
-- Sequential MAC execution.
-- Reusable convolution datapath.
-- Reusable weight memory.
-- Feature-map buffer reuse.
-- Small CNN architecture.
-
-Avoid starting with:
-
-- Large pretrained networks.
-- Excessively wide feature maps.
-- Large parallel MAC arrays.
-- Full floating-point hardware.
-- Unnecessary softmax hardware.
-- Excessive intermediate memory duplication.
-
-## 12.3 Performance measurements
-
-For every complete model, record:
-
-$$
-T_{inference}=
-\frac{N_{cycles}}{f_{clock}}
-$$
-
-Also record:
-
-- Input transfer time.
-- Model loading time.
-- FPGA computation time.
-- Output transfer time.
-- Total host-to-result latency.
-
-This separation is important.
-
-UART latency must not be mistaken for CNN compute latency.
-
-The accelerator should be evaluated using both compute-only performance and end-to-end performance.
+Performance must be measured rather than estimated from MAC count alone.
 
 ---
 
-# 13. PH5 and PH6 Scope Boundary
-
-The following division is established for the project roadmap.
+# 13. PH5 and PH6 Scope
 
 ## 13.1 PH5: Functional Multilayer CNN Accelerator
 
@@ -1776,103 +1654,94 @@ PH5 includes:
 
 | Feature | PH5 target |
 |---|---|
-| UART packet protocol | Implement |
-| Image transfer directly into compute memory | Implement |
-| UART feature-map transmission | Implement where needed for diagnostics |
-| Real-time classification | Implement functional inference pipeline |
-| Multi-layer CNN | Implement |
-| ReLU hardware | Implement |
-| Pooling hardware | Implement |
-| Multiple convolution kernels | Implement |
-| Model weight and bias management | Implement |
+| Centralized configuration | Complete |
+| Five-layer software architecture | Established |
+| RGB input | Supported in software |
+| Fixed-point model export | Implement |
+| Model parameter memory | Implement |
+| Multichannel convolution | Implement |
+| Layer scheduling | Implement |
+| Feature-map memory | Implement |
+| ReLU | Implement |
+| Max pooling | Implement |
 | Fully connected classifier | Implement |
 | Argmax | Implement |
-| Software CNN training | Develop in parallel |
-| Pretrained model evaluation | Develop in parallel |
-| Fixed-point model export | Implement |
-| Software/FPGA numerical comparison | Implement |
+| UART image transfer | Integrate |
+| Classification result | Integrate |
+| Software/FPGA comparison | Complete |
 | Synthesis and resource analysis | Complete |
-
-Here, real-time classification means that the FPGA can execute inference as an autonomous hardware computation after receiving the required input and model parameters.
-
-It does not yet mean continuous camera-stream processing.
 
 ## 13.2 PH6: Physical Classification Demonstration
 
-PH6 is reserved for the final physical demonstration and reproducible host workflow.
+PH6 focuses on final physical demonstration and reproducibility.
 
 | Feature | PH6 target |
 |---|---|
-| Physical board demonstration of convolution | Verify |
-| Physical multilayer inference demonstration | Verify |
+| Physical multilayer inference | Demonstrate |
 | Jupyter image-transfer workflow | Finalize |
 | Model loading workflow | Finalize |
-| Physical classification result reception | Demonstrate |
+| Classification result reception | Demonstrate |
 | End-to-end prediction comparison | Demonstrate |
 | Final performance measurement | Complete |
 | Demonstration documentation | Complete |
 
-The distinction is deliberate:
+PH5 establishes the functional accelerator.
 
-**PH5 establishes the functional accelerator. PH6 establishes the final reproducible physical demonstration.**
+PH6 establishes the final reproducible physical demonstration.
 
-PH5 may use physical testing for debugging and intermediate validation. PH6 is not a prohibition on using the board during PH5.
+Physical testing may still be used during PH5 development.
 
 ---
 
 # 14. PH5 Milestone Schedule
 
-The schedule is organized by engineering dependencies rather than fixed calendar promises.
+The schedule follows engineering dependencies.
 
-| Milestone | Work packages | Expected outcome |
+| Milestone | Work package | Expected outcome |
 |---|---|---|
 | M0 | WP00 | PH4 inheritance closed |
 | M1 | WP01 | Configuration system operational |
-| M2 | WP02 | Software CNN baseline trained |
+| M2 | WP02 | Software CNN baseline established |
 | M3 | WP03 | Quantized model exported |
-| M4 | WP04 | Model memory operational |
+| M4 | WP04 | Parameter memory operational |
 | M5 | WP05 | Multichannel convolution verified |
-| M6 | WP06 | Layer scheduling and intermediate memory |
-| M7 | WP07 | ReLU and pooling verified |
+| M6 | WP06 | Layer scheduling verified |
+| M7 | WP07 | Activation and pooling verified |
 | M8 | WP08 | Classifier and argmax verified |
-| M9 | WP09 | Packet and input integration |
+| M9 | WP09 | Communication integrated |
 | M10 | WP10 | Complete multilayer inference |
-| M11 | WP11 | Synthesis, implementation, and optimization |
+| M11 | WP11 | Synthesis and optimization |
 | M12 | WP12 | PH5 closure |
 
-The ML track should begin immediately and progress alongside WP01–WP06.
+Software ML and hardware development should progress in parallel.
 
-It must not wait for the complete FPGA implementation.
+The software model should not wait for complete hardware implementation.
 
-Likewise, hardware development must not wait until the model has been fully optimized.
-
-An early small software model should be used as the first hardware integration target.
+Likewise, hardware development should not wait for further model accuracy optimization once a reproducible quantized reference is available.
 
 ---
 
 # 15. Learning Objectives
 
-PH5 is also a transition from basic digital hardware development into computer architecture and hardware acceleration.
-
-The following subjects should be learned alongside implementation.
+PH5 is a transition from basic digital design into computer architecture and hardware acceleration.
 
 | Subject | Expected learning outcome |
 |---|---|
 | CNN architecture | Understand feature extraction and classification |
-| Transfer learning | Understand pretrained weights and model adaptation |
-| Training | Understand loss, backpropagation, and optimization |
-| Quantization | Convert floating-point models into fixed-point arithmetic |
-| Fixed-point arithmetic | Understand scaling, rounding, and saturation |
+| Training | Understand loss, backpropagation and optimization |
+| Quantization | Understand fixed-point model conversion |
+| Fixed-point arithmetic | Understand scaling, rounding and saturation |
 | Multichannel convolution | Understand CNN computation |
+| MAC architecture | Understand resource sharing and parallelism |
 | Memory architecture | Understand feature-map and weight storage |
 | Hardware scheduling | Understand layer orchestration |
 | RTL verification | Validate hardware against mathematical references |
 | FPGA optimization | Evaluate resource and timing trade-offs |
-| Computer architecture | Understand throughput, latency, parallelism, and data movement |
+| Computer architecture | Understand throughput, latency and data movement |
 
-The goal is not merely to make the design work.
+The goal is not simply to make the design work.
 
-The goal is to understand why the architecture works and what trade-offs determine its performance.
+The goal is to understand the architecture and its engineering trade-offs.
 
 ---
 
@@ -1882,22 +1751,25 @@ PH5 can be considered complete when all mandatory conditions below are satisfied
 
 ## Configuration
 
-- [ ] Master configuration is authoritative.
+- [ ] Master JSON is authoritative.
 - [ ] Python configuration generation works.
-- [ ] RTL configuration generation works.
+- [ ] Global Verilog header generation works.
+- [ ] SystemVerilog layer package generation works.
 - [ ] Derived dimensions are verified.
+- [ ] Layer count is configurable.
 - [ ] Invalid configurations are rejected.
-- [ ] Multiple input resolutions are supported within declared hardware limits.
+- [ ] Generated files match the master configuration.
 
 ## Machine learning
 
-- [ ] Four-class software baseline exists.
-- [ ] Dataset and licensing are documented.
-- [ ] Training is reproducible.
-- [ ] Model checkpoint is saved.
-- [ ] Software evaluation is documented.
-- [ ] Model export works.
-- [ ] Quantized software inference works.
+- [x] Four-class software architecture established.
+- [x] RGB input pipeline established.
+- [x] Five-layer CNN architecture established.
+- [x] Model checkpoint and export established.
+- [x] Quantized software evaluation established.
+- [ ] Training reproducibility fully documented.
+- [ ] Final dataset provenance and licensing documented.
+- [ ] Final model export verified against RTL configuration.
 
 ## FPGA hardware
 
@@ -1905,7 +1777,7 @@ PH5 can be considered complete when all mandatory conditions below are satisfied
 - [ ] Multiple layers execute sequentially.
 - [ ] Intermediate feature maps are stored correctly.
 - [ ] ReLU works.
-- [ ] Pooling works.
+- [ ] Max pooling works.
 - [ ] Fully connected classification works.
 - [ ] Argmax returns the correct class.
 - [ ] Model parameters are independently addressable.
@@ -1930,46 +1802,48 @@ PH5 can be considered complete when all mandatory conditions below are satisfied
 - [ ] Bitstream generation succeeds.
 - [ ] PH5 reports are generated.
 
-Physical demonstration and final Jupyter workflow sign-off remain PH6 deliverables.
+Physical demonstration and final workflow sign-off remain PH6 deliverables.
 
 ---
 
 # 17. Final Engineering Direction
 
-PH5 is a significant increase in complexity compared with PH4.
+PH5 is a substantial increase in complexity compared with PH4.
 
-We should not attempt to build a large CNN immediately.
+The current five-layer software model provides a concrete target for hardware development.
 
 The recommended progression is:
 
-**First:** Make the configuration system reliable.
+**First:** Maintain the configuration system as the single source of truth.
 
-**Second:** Build a small software CNN and establish a real classification baseline.
+**Second:** Preserve the trained and quantized software model as the numerical reference.
 
-**Third:** Convert the trained model into fixed-point parameters.
+**Third:** Implement model parameter memory.
 
-**Fourth:** Extend the existing PH4 hardware to support multiple channels and layers.
+**Fourth:** Extend the PH4 convolution engine to support multichannel operations.
 
-**Fifth:** Add activation, pooling, feature-map memory, and classification.
+**Fifth:** Implement feature-map memory and reusable layer scheduling.
 
-**Sixth:** Verify that FPGA inference reproduces the fixed-point software result.
+**Sixth:** Implement ReLU, pooling and fully connected computation.
 
-**Seventh:** Optimize the design for the Spartan-7 resource constraints.
+**Seventh:** Verify the complete CNN against fixed-point software.
 
-The final objective is not to create a Python-controlled image-processing demonstration.
+**Eighth:** Optimize the architecture for the Spartan-7.
 
-It is to create an independently operating CNN inference accelerator.
+The final objective is not a Python-controlled image-processing demonstration.
 
-The Python environment should prepare data, load models, initiate inference, and verify results. The FPGA should execute the actual neural-network computation.
+It is an independently operating CNN inference accelerator.
+
+Python prepares data, loads model parameters, initiates inference and verifies results.
+
+The FPGA executes the actual neural-network computation.
 
 ## Final PH5 Mission
 
-**Build a configurable, fixed-point, multilayer CNN inference accelerator on the Cmod S7-25 capable of classifying images into Cat, Dog, Deer, and Horse, with hardware predictions numerically validated against an independent software reference.**
+**Build a configurable, fixed-point, five-layer CNN inference accelerator on the Cmod S7-25 capable of classifying RGB images into Cat, Dog, Deer and Horse, with hardware predictions numerically validated against an independent fixed-point software reference.**
 
-The architecture must remain extensible to different image dimensions, channel counts, kernels, layer configurations, and class counts, subject to validated FPGA resource constraints.
+The architecture must remain extensible to different image dimensions, channel counts, kernels, layer configurations and class counts, subject to validated FPGA resource constraints.
 
 **PH4:** Single-layer convolution accelerator.
 
 **PH5:** Configurable multilayer CNN classification accelerator.
-
-**PH6:** Reproducible physical FPGA classification demonstration.
