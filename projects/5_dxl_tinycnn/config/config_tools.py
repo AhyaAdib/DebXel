@@ -1,523 +1,377 @@
-
 #!/usr/bin/env python3
-# TinyCNN configuration compiler.
-# Master JSON -> Resolve -> Validate -> Derive -> Verilog header.
-
+"""Compile dxl_tinycnn.json into Verilog macros and an SV layer package."""
 from __future__ import annotations
 
 import argparse
 import copy
 import hashlib
 import json
-import re
-
 from pathlib import Path
 from typing import Any
 
-
-# PATHS
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = Path(__file__).resolve().parent
-
 CONFIG_PATH = CONFIG_DIR / "dxl_tinycnn.json"
-
 GENERATED_DIR = PROJECT_ROOT / "rtl" / "common" / "generated"
-GENERATED_HEADER = GENERATED_DIR / "dxl_tinycnn_config.vh"
+GLOBAL_HEADER = GENERATED_DIR / "dxl_tinycnn_config.vh"
+LAYER_PACKAGE = GENERATED_DIR / "dxl_tinycnn_config_pkg.sv"
+
+LAYER_TYPES = {"conv2d": 1, "fully_connected": 2}
+ACTIVATIONS = {"none": 0, "relu": 1}
+POOLINGS = {"none": 0, "max": 1, "average": 2}
 
 
-# BASIC UTILITIES
-def require_positive_int(value: Any, name: str) -> None:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name} must be an integer.")
-
-    if value <= 0:
-        raise ValueError(f"{name} must be positive.")
+def require_int(v: Any, key: str, minimum: int = 1) -> int:
+    if isinstance(v, bool) or not isinstance(v, int) or v < minimum:
+        qualifier = "positive" if minimum == 1 else "non-negative"
+        raise ValueError(f"{key} must be a {qualifier} integer.")
+    return v
 
 
-def require_nonnegative_int(value: Any, name: str) -> None:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name} must be an integer.")
-
-    if value < 0:
-        raise ValueError(f"{name} must be non-negative.")
+def require_bool(v: Any, key: str) -> bool:
+    if not isinstance(v, bool):
+        raise ValueError(f"{key} must be boolean.")
+    return v
 
 
-def output_dimension(
-    input_size: int,
-    kernel_size: int,
-    stride: int,
-    padding: int,
-) -> int:
+def require_obj(v: Any, key: str) -> dict[str, Any]:
+    if not isinstance(v, dict):
+        raise ValueError(f"{key} must be an object.")
+    return v
 
-    numerator = input_size + 2 * padding - kernel_size
 
-    if numerator < 0:
+def output_dim(size: int, kernel: int, stride: int, padding: int) -> int:
+    n = size + 2 * padding - kernel
+    if n < 0:
         raise ValueError("Kernel exceeds padded input dimensions.")
-
-    return numerator // stride + 1
-
-
-def config_hash(config: dict[str, Any]) -> str:
-
-    canonical = json.dumps(
-        config,
-        sort_keys=True,
-        separators=(",", ":"),
-    ).encode("utf-8")
-
-    return hashlib.sha256(canonical).hexdigest()
+    return n // stride + 1
 
 
-# 1. LOAD CONFIGURATION
+def sha256_config(config: dict[str, Any]) -> str:
+    payload = json.dumps(config, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(payload).hexdigest()
+
+
 def load_config(path: Path) -> dict[str, Any]:
-
-    with path.open("r", encoding="utf-8") as file:
-        config = json.load(file)
-
-    if not isinstance(config, dict):
-        raise ValueError("Configuration root must be an object.")
-
-    return config
+    with path.open("r", encoding="utf-8") as f:
+        obj = json.load(f)
+    return require_obj(obj, "configuration root")
 
 
-# 2. RESOLVE ACTIVE PROFILE
-def resolve_config(
-    source: dict[str, Any],
-) -> dict[str, Any]:
-
-    config = copy.deepcopy(source)
-
-    image = config["image"]
+def resolve_config(source: dict[str, Any]) -> dict[str, Any]:
+    cfg = copy.deepcopy(source)
+    image = require_obj(cfg.get("image"), "image")
     profiles = image.get("profiles")
-
-    if profiles is None:
-        return config
-
-    if not isinstance(profiles, dict) or not profiles:
-        raise ValueError("image.profiles must be a non-empty object.")
-
-    active = image.get("active_profile")
-
-    if not isinstance(active, str):
-        raise ValueError("image.active_profile must be specified.")
-
-    if active not in profiles:
-        raise ValueError(
-            f"Unknown image profile '{active}'. "
-            f"Available: {list(profiles)}"
-        )
-
-    profile = profiles[active]
-
-    if not isinstance(profile, dict):
-        raise ValueError(f"Profile '{active}' must be an object.")
-
-    require_positive_int(
-        profile.get("width"),
-        f"image.profiles.{active}.width",
-    )
-
-    require_positive_int(
-        profile.get("height"),
-        f"image.profiles.{active}.height",
-    )
-
-    image["input_width"] = profile["width"]
-    image["input_height"] = profile["height"]
-
-    return config
+    if profiles is not None:
+        require_obj(profiles, "image.profiles")
+        active = image.get("active_profile")
+        if active not in profiles:
+            raise ValueError(f"Unknown image profile {active!r}.")
+        p = require_obj(profiles[active], f"image.profiles.{active}")
+        image["input_width"] = require_int(p.get("width"), f"profiles.{active}.width")
+        image["input_height"] = require_int(p.get("height"), f"profiles.{active}.height")
+    return cfg
 
 
-# 3. VALIDATE CONFIGURATION
-def validate_config(config: dict[str, Any]) -> None:
+def _legacy_conv_defaults(cfg: dict[str, Any], quant: dict[str, Any], layers: list[dict[str, Any]]) -> dict[str, Any]:
+    first = layers[0] if layers else {}
+    is_conv = first.get("type") == "conv2d"
+    kw = first.get("kernel_w", 3) if is_conv else 3
+    kh = first.get("kernel_h", 3) if is_conv else 3
+    stride = first.get("stride", 1) if is_conv else 1
+    padding = first.get("padding", 0) if is_conv else 0
+    coeff_bits = quant.get("weight_bits", 8)
+    acc_bits = quant.get("accumulator_bits", 32)
+    out_bits = quant.get("activation_bits", 16)
+    coeffs = [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]] if (kw == 3 and kh == 3) else [[0] * kw for _ in range(kh)]
+    return {
+        "kernel_width": kw,
+        "kernel_height": kh,
+        "stride": stride,
+        "padding": padding,
+        "coefficient_bits": coeff_bits,
+        "accumulator_bits": acc_bits,
+        "output_bits": out_bits,
+        "kernel_coefficients": coeffs,
+    }
 
-    image = config["image"]
-    conv = config["convolution"]
-    transport = config["transport"]
-    hardware = config["hardware"]
 
-    # Image
-    for key in (
-        "input_width",
-        "input_height",
-        "input_channels",
-        "pixel_bits",
-    ):
-        require_positive_int(image[key], f"image.{key}")
+def validate_and_derive(cfg: dict[str, Any]) -> dict[str, Any]:
+    for section in ("hardware", "image", "transport", "model", "quantization", "cnn"):
+        if section not in cfg:
+            raise ValueError(f"Missing required section: {section}")
 
-    if image["input_channels"] != 1:
-        raise ValueError("Current implementation requires grayscale input.")
+    hw, im = cfg["hardware"], cfg["image"]
+    transport, model, quant, cnn = cfg["transport"], cfg["model"], cfg["quantization"], cfg["cnn"]
+    for k in ("clock_hz", "uart_baud"):
+        require_int(hw.get(k), f"hardware.{k}")
+    for k in ("input_width", "input_height", "input_channels", "pixel_bits"):
+        require_int(im.get(k), f"image.{k}")
+    if require_bool(im.get("pixel_signed"), "image.pixel_signed"):
+        raise ValueError("Only unsigned image pixels are currently supported.")
+    if im["pixel_bits"] % 8:
+        raise ValueError("image.pixel_bits must be byte-aligned.")
+    if im.get("flatten_order") != "row_major" or transport.get("payload_order") != "row_major":
+        raise ValueError("Only row-major image/payload ordering is supported.")
+    if im.get("pixel_range") != [0, (1 << im["pixel_bits"]) - 1]:
+        raise ValueError("image.pixel_range does not match pixel_bits.")
 
-    if image["pixel_signed"] is not False:
-        raise ValueError("Input pixels must be unsigned.")
+    conv = cfg.get("convolution")
+    if conv is not None:
+        conv = require_obj(conv, "convolution")
+        for k in ("kernel_width", "kernel_height", "stride", "coefficient_bits", "accumulator_bits", "output_bits"):
+            require_int(conv.get(k), f"convolution.{k}")
+        require_int(conv.get("padding"), "convolution.padding", 0)
+        if not require_bool(conv.get("coefficient_signed"), "convolution.coefficient_signed"):
+            raise ValueError("Legacy convolution requires signed coefficients.")
+        if not require_bool(conv.get("accumulator_signed"), "convolution.accumulator_signed"):
+            raise ValueError("Legacy convolution requires signed accumulation.")
+        coeffs = conv.get("kernel_coefficients")
+        if not isinstance(coeffs, list) or len(coeffs) != conv["kernel_height"]:
+            raise ValueError("convolution.kernel_coefficients height mismatch.")
+        cmin, cmax = -(1 << (conv["coefficient_bits"] - 1)), (1 << (conv["coefficient_bits"] - 1)) - 1
+        for ri, row in enumerate(coeffs):
+            if not isinstance(row, list) or len(row) != conv["kernel_width"]:
+                raise ValueError(f"convolution.kernel_coefficients[{ri}] width mismatch.")
+            for x in row:
+                if isinstance(x, bool) or not isinstance(x, int) or not cmin <= x <= cmax:
+                    raise ValueError(f"Invalid coefficient {x!r} for signed {conv['coefficient_bits']}-bit kernel.")
 
-    if image["pixel_bits"] % 8 != 0:
-        raise ValueError("Pixel precision must be byte-aligned.")
-
-    if image["resize_method"] not in ("bilinear", "nearest"):
-        raise ValueError("Unsupported resize method.")
-
-    if image["flatten_order"] != "row_major":
-        raise ValueError("Only row-major input is supported.")
-
-    if image["pixel_range"] != [
-        0,
-        (1 << image["pixel_bits"]) - 1,
-    ]:
-        raise ValueError("Pixel range does not match pixel_bits.")
-
-    # Convolution
-    for key in (
-        "kernel_width",
-        "kernel_height",
-        "stride",
-        "coefficient_bits",
-        "accumulator_bits",
-        "output_bits",
-    ):
-        require_positive_int(conv[key], f"convolution.{key}")
-
-    require_nonnegative_int(
-        conv["padding"],
-        "convolution.padding",
-    )
-
-    coefficients = conv["kernel_coefficients"]
-
-    if not isinstance(coefficients, list):
-        raise ValueError("Kernel coefficients must be a matrix.")
-
-    if len(coefficients) != conv["kernel_height"]:
-        raise ValueError("Kernel height mismatch.")
-
-    coeff_min = -(1 << (conv["coefficient_bits"] - 1))
-    coeff_max = (1 << (conv["coefficient_bits"] - 1)) - 1
-
-    for row in coefficients:
-
-        if not isinstance(row, list):
-            raise ValueError("Kernel rows must be lists.")
-
-        if len(row) != conv["kernel_width"]:
-            raise ValueError("Kernel width mismatch.")
-
-        for value in row:
-
-            if isinstance(value, bool) or not isinstance(value, int):
-                raise ValueError("Kernel coefficients must be integers.")
-
-            if not coeff_min <= value <= coeff_max:
-                raise ValueError(
-                    f"Coefficient {value} exceeds signed "
-                    f"{conv['coefficient_bits']}-bit range."
-                )
-
-    if conv["coefficient_signed"] is not True:
-        raise ValueError("Signed coefficients are required.")
-
-    if conv["accumulator_signed"] is not True:
-        raise ValueError("Signed accumulation is required.")
-
-    if conv["output_bits"] % 8 != 0:
-        raise ValueError("Output precision must be byte-aligned.")
-
-    # Output dimensions
-    output_dimension(
-        image["input_width"],
-        conv["kernel_width"],
-        conv["stride"],
-        conv["padding"],
-    )
-
-    output_dimension(
-        image["input_height"],
-        conv["kernel_height"],
-        conv["stride"],
-        conv["padding"],
-    )
-
-    # Transport
-    if transport["mode"] != "raw":
-        raise ValueError("Current implementation requires raw transport.")
-
+    require_int(transport.get("data_bits"), "transport.data_bits")
+    require_int(transport.get("stop_bits"), "transport.stop_bits")
     if transport["data_bits"] != 8:
-        raise ValueError("Transport requires 8-bit data.")
+        raise ValueError("UART data_bits must be 8.")
 
-    if transport["payload_order"] != "row_major":
-        raise ValueError("Only row-major payloads are supported.")
+    require_int(model.get("num_classes"), "model.num_classes")
+    classes = model.get("class_names")
+    if not isinstance(classes, list) or len(classes) != model["num_classes"] or not all(isinstance(x, str) and x for x in classes):
+        raise ValueError("model.class_names must contain one non-empty name per class.")
 
-    # Hardware
-    require_positive_int(hardware["clock_hz"], "hardware.clock_hz")
-    require_positive_int(hardware["uart_baud"], "hardware.uart_baud")
+    for k in ("input_bits", "weight_bits", "bias_bits", "activation_bits", "accumulator_bits"):
+        require_int(quant.get(k), f"quantization.{k}")
+    for k in ("input_signed", "weight_signed", "bias_signed", "activation_signed", "accumulator_signed"):
+        require_bool(quant.get(k), f"quantization.{k}")
+    frac = require_int(quant.get("fractional_bits"), "quantization.fractional_bits", 0)
+    if frac >= quant["accumulator_bits"]:
+        raise ValueError("fractional_bits must be smaller than accumulator_bits.")
 
+    layers = cnn.get("layers")
+    if not isinstance(layers, list) or not layers:
+        raise ValueError("cnn.layers must be a non-empty list.")
+    if cnn.get("data_layout") not in ("HWC", "CHW") or cnn.get("weight_layout") not in ("OHWI", "OIHW"):
+        raise ValueError("Unsupported CNN data/weight layout.")
 
-# 4. DERIVE HARDWARE DIMENSIONS
-def derive_config(config: dict[str, Any]) -> dict[str, int]:
-
-    image = config["image"]
-    conv = config["convolution"]
-
-    input_width = image["input_width"]
-    input_height = image["input_height"]
-    channels = image["input_channels"]
-    pixel_bits = image["pixel_bits"]
-
-    output_width = output_dimension(
-        input_width,
-        conv["kernel_width"],
-        conv["stride"],
-        conv["padding"],
-    )
-
-    output_height = output_dimension(
-        input_height,
-        conv["kernel_height"],
-        conv["stride"],
-        conv["padding"],
-    )
-
-    input_pixels = input_width * input_height * channels
-    input_bytes = input_pixels * pixel_bits // 8
-
-    output_pixels = output_width * output_height
-    output_bytes = output_pixels * conv["output_bits"] // 8
+    h, w, ch = im["input_height"], im["input_width"], im["input_channels"]
+    derived: list[dict[str, Any]] = []
+    total_params = total_macs = 0
+    names: set[str] = set()
+    for idx, raw in enumerate(layers):
+        layer = require_obj(raw, f"cnn.layers[{idx}]")
+        name, typ = layer.get("name"), layer.get("type")
+        if not isinstance(name, str) or not name or name in names:
+            raise ValueError(f"cnn.layers[{idx}].name must be unique and non-empty.")
+        names.add(name)
+        if typ not in LAYER_TYPES:
+            raise ValueError(f"{name}: unsupported type {typ!r}.")
+        act = layer.get("activation")
+        if act not in ACTIVATIONS:
+            raise ValueError(f"{name}: unsupported activation {act!r}.")
+        use_bias = require_bool(layer.get("use_bias"), f"{name}.use_bias")
+        ih, iw, ic = h, w, ch
+        kh = kw = stride = padding = 1
+        pool_type = pool_h = pool_w = pool_stride = 0
+        if typ == "conv2d":
+            for k in ("in_channels", "out_channels", "kernel_h", "kernel_w", "stride"):
+                require_int(layer.get(k), f"{name}.{k}")
+            padding = require_int(layer.get("padding"), f"{name}.padding", 0)
+            if layer["in_channels"] != ch:
+                raise ValueError(f"{name}: in_channels={layer['in_channels']} but previous channels={ch}.")
+            kh, kw, stride = layer["kernel_h"], layer["kernel_w"], layer["stride"]
+            oh = output_dim(h, kh, stride, padding)
+            ow = output_dim(w, kw, stride, padding)
+            oc = layer["out_channels"]
+            weights = oc * ic * kh * kw
+            biases = oc if use_bias else 0
+            macs = oh * ow * oc * kh * kw * ic
+            pool = layer.get("pooling")
+            if pool is not None:
+                pool = require_obj(pool, f"{name}.pooling")
+                if pool.get("type") not in ("max", "average"):
+                    raise ValueError(f"{name}: unsupported pooling type.")
+                pool_h = require_int(pool.get("kernel_h"), f"{name}.pooling.kernel_h")
+                pool_w = require_int(pool.get("kernel_w"), f"{name}.pooling.kernel_w")
+                pool_stride = require_int(pool.get("stride"), f"{name}.pooling.stride")
+                pool_type = POOLINGS[pool["type"]]
+                oh, ow = output_dim(oh, pool_h, pool_stride, 0), output_dim(ow, pool_w, pool_stride, 0)
+            h, w, ch = oh, ow, oc
+            out_features = 0
+        else:
+            in_features = h * w * ch
+            if "in_features" in layer and require_int(layer["in_features"], f"{name}.in_features") != in_features:
+                raise ValueError(f"{name}: in_features does not match derived value {in_features}.")
+            out_features = require_int(layer.get("out_features"), f"{name}.out_features")
+            weights = in_features * out_features
+            biases = out_features if use_bias else 0
+            macs = weights
+            oh = ow = 1
+            oc = out_features
+            h, w, ch = 1, 1, out_features
+        params = weights + biases
+        total_params += params
+        total_macs += macs
+        derived.append({
+            "index": idx, "name": name, "type": typ, "activation": act,
+            "input_h": ih, "input_w": iw, "input_ch": ic, "output_h": oh, "output_w": ow,
+            "output_ch": oc, "kernel_h": kh, "kernel_w": kw, "stride": stride, "padding": padding,
+            "pool_type": pool_type, "pool_h": pool_h, "pool_w": pool_w, "pool_stride": pool_stride,
+            "in_features": (ih * iw * ic if typ == "fully_connected" else 0),
+            "out_features": out_features, "use_bias": int(use_bias), "weight_count": weights,
+            "bias_count": biases, "parameter_count": params, "mac_count": macs,
+        })
 
     return {
-        "input_width": input_width,
-        "input_height": input_height,
-        "input_pixels": input_pixels,
-        "input_bytes": input_bytes,
-        "output_width": output_width,
-        "output_height": output_height,
-        "output_pixels": output_pixels,
-        "output_bytes": output_bytes,
+        "layers": derived, "num_layers": len(derived), "total_parameters": total_params,
+        "total_macs": total_macs, "output_h": h, "output_w": w, "output_ch": ch,
+        "output_elements": h * w * ch,
     }
 
 
-# 5. BUILD CANONICAL HARDWARE MACROS
-def hardware_macros(
-    config: dict[str, Any],
-    derived: dict[str, int],
-) -> dict[str, Any]:
-
-    image = config["image"]
-    conv = config["convolution"]
-    hardware = config["hardware"]
-
-    macros = {
-        # Input image
-        "IMG_WIDTH_INPUT": derived["input_width"],
-        "IMG_HEIGHT_INPUT": derived["input_height"],
-        "IMG_CHANNELS_INPUT": image["input_channels"],
-        "IMG_PIXEL_BITS": image["pixel_bits"],
-        "IMG_PIXELS_INPUT": derived["input_pixels"],
-        "IMG_BYTES_INPUT": derived["input_bytes"],
-
-        # Convolution
-        "CONVOLUTION_KERNEL_WIDTH": conv["kernel_width"],
-        "CONVOLUTION_KERNEL_HEIGHT": conv["kernel_height"],
-        "CONVOLUTION_STRIDE": conv["stride"],
-        "CONVOLUTION_PADDING": conv["padding"],
-        "CONVOLUTION_COEFF_BITS": conv["coefficient_bits"],
-        "CONVOLUTION_ACCUMULATOR_BITS": conv["accumulator_bits"],
-        "CONVOLUTION_OUTPUT_BITS": conv["output_bits"],
-
-        # Output feature map
-        "IMG_WIDTH_OUTPUT": derived["output_width"],
-        "IMG_HEIGHT_OUTPUT": derived["output_height"],
-        "IMG_PIXELS_OUTPUT": derived["output_pixels"],
-        "IMG_BYTES_OUTPUT": derived["output_bytes"],
-
-        # Hardware
-        "CLOCK_HZ": hardware["clock_hz"],
-        "UART_BAUD": hardware["uart_baud"],
+def macros(cfg: dict[str, Any], d: dict[str, Any]) -> dict[str, Any]:
+    im, hw, q, model, tr = cfg["image"], cfg["hardware"], cfg["quantization"], cfg["model"], cfg["transport"]
+    cv = cfg.get("convolution") or _legacy_conv_defaults(cfg, q, cfg["cnn"]["layers"])
+    iw, ih, ch = im["input_width"], im["input_height"], im["input_channels"]
+    conv_ow = output_dim(iw, cv["kernel_width"], cv["stride"], cv["padding"])
+    conv_oh = output_dim(ih, cv["kernel_height"], cv["stride"], cv["padding"])
+    pix = iw * ih * ch
+    m: dict[str, Any] = {
+        "CLOCK_HZ": hw["clock_hz"], "UART_BAUD": hw["uart_baud"], "UART_DATA_BITS": tr["data_bits"], "UART_STOP_BITS": tr["stop_bits"],
+        "IMG_W_IN": iw, "IMG_H_IN": ih, "IMG_CHANNELS_IN": ch, "IMG_PIXEL_BITS": im["pixel_bits"], "IMG_PIXELS_IN": pix,
+        "IMG_BYTES_IN": pix * im["pixel_bits"] // 8,
+        "CNN_NUM_LAYERS": d["num_layers"], "CNN_NUM_CLASSES": model["num_classes"],
+        "CNN_TOTAL_PARAMS": d["total_parameters"], "CNN_TOTAL_PARAM_CNT": d["total_parameters"], "CNN_TOTAL_MACS": d["total_macs"],
+        "CNN_OUT_W": d["output_w"], "CNN_OUT_H": d["output_h"], "CNN_OUT_CHANNELS": d["output_ch"],
+        "CNN_OUTPUT_ELEMENTS": d["output_elements"], "CNN_FRAC_BITS": q["fractional_bits"],
+        "CNN_INPUT_BITS": q["input_bits"], "CNN_WEIGHT_BITS": q["weight_bits"], "CNN_BIAS_BITS": q["bias_bits"],
+        "CNN_ACT_BITS": q["activation_bits"], "CNN_ACC_BITS": q["accumulator_bits"],
+        "CNN_INPUT_SIGNED": int(q["input_signed"]), "CNN_WEIGHT_SIGNED": int(q["weight_signed"]),
+        "CNN_BIAS_SIGNED": int(q["bias_signed"]), "CNN_ACT_SIGNED": int(q["activation_signed"]),
+        "CNN_ACC_SIGNED": int(q["accumulator_signed"]), "CNN_MODEL_NAME": model["name"],
+        "CNN_INPUT_LAYOUT": cfg["cnn"]["data_layout"], "CNN_WEIGHT_LAYOUT": cfg["cnn"]["weight_layout"],
+        "IMG_WIDTH_INPUT": iw, "IMG_HEIGHT_INPUT": ih, "IMG_CHANNELS_INPUT": ch,
+        "IMG_WIDTH_OUTPUT": conv_ow, "IMG_HEIGHT_OUTPUT": conv_oh, "IMG_W_OUT": conv_ow, "IMG_H_OUT": conv_oh,
+        "IMG_PIXELS_INPUT": pix, "IMG_PIXELS_OUTPUT": conv_ow * conv_oh,
+        "IMG_BYTES_INPUT": pix * im["pixel_bits"] // 8,
+        "IMG_BYTES_OUTPUT": conv_ow * conv_oh * cv["output_bits"] // 8,
+        "CONVOLUTION_KERNEL_WIDTH": cv["kernel_width"], "CONVOLUTION_KERNEL_HEIGHT": cv["kernel_height"],
+        "CONVOLUTION_STRIDE": cv["stride"], "CONVOLUTION_PADDING": cv["padding"],
+        "CONVOLUTION_COEFF_BITS": cv["coefficient_bits"], "CONVOLUTION_ACCUMULATOR_BITS": cv["accumulator_bits"],
+        "CONVOLUTION_OUTPUT_BITS": cv["output_bits"],
+        "CONV_KERNEL_W": cv["kernel_width"], "CONV_KERNEL_H": cv["kernel_height"],
+        "CNN_ACCUMULATOR_BITS": q["accumulator_bits"], "CNN_ACCUMULATOR_SIGNED": int(q["accumulator_signed"]),
+        "CNN_FRACTIONAL_BITS": q["fractional_bits"], "CNN_ACTIVATION_BITS": q["activation_bits"],
+        "CNN_ACTIVATION_SIGNED": int(q["activation_signed"]),
     }
-
-    # Export kernel coefficients dynamically.
-    # Works with rectangular kernels of arbitrary dimensions.
-    for row_index, row in enumerate(conv["kernel_coefficients"]):
-
-        for col_index, value in enumerate(row):
-
-            macros[
-                f"CONVOLUTION_KERNEL_COEFF_{row_index}_{col_index}"
-            ] = value
-
-    return macros
+    for r, row in enumerate(cv["kernel_coefficients"]):
+        for c, value in enumerate(row):
+            m[f"CONVOLUTION_KERNEL_COEFF_{r}_{c}"] = value
+    for i, class_name in enumerate(model["class_names"]):
+        m[f"CNN_CLASS_NAME_{i}"] = class_name
+    return m
 
 
-# 6. VERILOG VALUE CONVERSION
-def verilog_value(value: Any) -> str | None:
-
-    if value is None:
-        return None
-
-    if isinstance(value, bool):
-        return "1" if value else "0"
-
-    if isinstance(value, (int, float)):
-        return str(value)
-
+def v_value(value: Any) -> str:
     if isinstance(value, str):
-
-        escaped = (
-            value.replace("\\", "\\\\")
-            .replace('"', '\\"')
-        )
-
-        return f'"{escaped}"'
-
-    raise ValueError(
-        f"Unsupported Verilog macro value: {value!r}"
-    )
+        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return str(int(value)) if isinstance(value, bool) else str(value)
 
 
-# 7. GENERATE HEADER
-def build_header(
-    config: dict[str, Any],
-    source_hash: str,
-) -> str:
-
-    derived = derive_config(config)
-    macros = hardware_macros(config, derived)
-
+def build_global_header(cfg: dict[str, Any], digest: str, d: dict[str, Any]) -> str:
     lines = [
-        "// AUTO-GENERATED FILE. DO NOT EDIT MANUALLY.",
+        "// AUTO-GENERATED FILE. DO NOT EDIT.",
         "// Source: config/dxl_tinycnn.json",
-        f"// SHA256: {source_hash}",
-        f"// Active profile: {config['image'].get('active_profile', 'direct')}",
+        f"// SHA256: {digest}",
+        f"// Active profile: {cfg['image'].get('active_profile', 'direct')}",
         "",
-        "`ifndef TINYCNN_CONFIG_VH",
-        "`define TINYCNN_CONFIG_VH",
+        "`ifndef DXL_TINYCNN_CONFIG_VH",
+        "`define DXL_TINYCNN_CONFIG_VH",
         "",
     ]
-
-    for name, value in sorted(macros.items()):
-
-        lines.append(
-            f"`define {name} {verilog_value(value)}"
-        )
-
-    lines.extend([
-        "",
-        "`endif",
-        "",
-    ])
-
+    for key, value in sorted(macros(cfg, d).items()):
+        lines.append(f"`define {key} {v_value(value)}")
+    lines += ["", "`endif", ""]
     return "\n".join(lines)
 
 
-def generate_verilog_header(
-    config: dict[str, Any],
-    source_hash: str,
-    check_only: bool = False,
-) -> Path:
-
-    content = build_header(config, source_hash)
-
-    if check_only:
-
-        if not GENERATED_HEADER.exists():
-            raise RuntimeError("Generated header does not exist.")
-
-        existing = GENERATED_HEADER.read_text(encoding="utf-8")
-
-        if existing != content:
-            raise RuntimeError(
-                "Generated header is OUT OF DATE. "
-                "Run the generator without --check."
-            )
-
-        return GENERATED_HEADER
-
-    GENERATED_DIR.mkdir(parents=True, exist_ok=True)
-
-    GENERATED_HEADER.write_text(content, encoding="utf-8")
-
-    return GENERATED_HEADER
-
-
-# 8. CONFIGURATION SUMMARY
-def print_summary(config: dict[str, Any], source_hash: str) -> None:
-
-    image = config["image"]
-    conv = config["convolution"]
-    derived = derive_config(config)
-
-    print("\n========== TINYCNN CONFIGURATION ==========")
-
-    print(f"Project           : {config['project']['name']}")
-    print(f"Phase             : {config['project']['phase']}")
-    print(f"Active profile    : {image.get('active_profile', 'direct')}")
-
-    print(
-        f"Input image       : "
-        f"{derived['input_width']} x {derived['input_height']}"
-    )
-
-    print(f"Input bytes       : {derived['input_bytes']}")
-    print(f"Pixel precision   : {image['pixel_bits']} bits")
-
-    print(f"Kernel            : {conv['kernel_name']}")
-
-    print(
-        f"Kernel dimensions : "
-        f"{conv['kernel_width']} x {conv['kernel_height']}"
-    )
-
-    print(
-        f"Output feature map: "
-        f"{derived['output_width']} x {derived['output_height']}"
-    )
-
-    print(f"Output bytes      : {derived['output_bytes']}")
-    print(f"UART baud         : {config['hardware']['uart_baud']}")
-    print(f"Config SHA256     : {source_hash}")
-
-    print("===========================================\n")
+def build_layer_package(cfg: dict[str, Any], digest: str, d: dict[str, Any]) -> str:
+    fields = [
+        "layer_type", "activation", "pool_type", "use_bias", "in_h", "in_w", "in_ch", "out_h", "out_w", "out_ch",
+        "kernel_h", "kernel_w", "stride", "padding", "pool_h", "pool_w", "pool_stride", "in_features", "out_features",
+        "weight_count", "bias_count", "param_cnt", "mac_count",
+    ]
+    lines = [
+        "// AUTO-GENERATED FILE. DO NOT EDIT.",
+        "// Source: config/dxl_tinycnn.json",
+        f"// SHA256: {digest}",
+        '`include "dxl_tinycnn_config.vh"',
+        "",
+        "package dxl_tinycnn_config_pkg;",
+        "  localparam int unsigned CNN_NUM_LAYERS = `CNN_NUM_LAYERS;",
+        "  typedef struct packed {",
+    ]
+    for f in fields:
+        lines.append(f"    int unsigned {f};")
+    lines += ["  } cnn_layer_cfg_t;", "", "  localparam cnn_layer_cfg_t CNN_LAYERS [0:CNN_NUM_LAYERS-1] = '{"]
+    for i, layer in enumerate(d["layers"]):
+        vals = [
+            LAYER_TYPES[layer["type"]], ACTIVATIONS[layer["activation"]], layer["pool_type"], layer["use_bias"],
+            layer["input_h"], layer["input_w"], layer["input_ch"], layer["output_h"], layer["output_w"], layer["output_ch"],
+            layer["kernel_h"], layer["kernel_w"], layer["stride"], layer["padding"], layer["pool_h"], layer["pool_w"],
+            layer["pool_stride"], layer["in_features"], layer["out_features"], layer["weight_count"], layer["bias_count"],
+            layer["parameter_count"], layer["mac_count"],
+        ]
+        lines.append("    '{" + ", ".join(str(x) for x in vals) + "}" + ("," if i < len(d["layers"]) - 1 else ""))
+    lines += ["  };", ""]
+    param_counts = ", ".join(str(x["parameter_count"]) for x in d["layers"])
+    lines.append(f"  localparam int unsigned CNN_LAYER_PARAM_CNT [0:CNN_NUM_LAYERS-1] = '{{{param_counts}}};")
+    names = [json.dumps(x["name"]) for x in d["layers"]]
+    lines.append(f"  localparam string CNN_LAYER_NAMES [0:CNN_NUM_LAYERS-1] = '{{{', '.join(names)}}};")
+    lines += ["", "endpackage", ""]
+    return "\n".join(lines)
 
 
-# 9. MAIN
+def write_or_check(path: Path, content: str, check: bool) -> None:
+    if check:
+        if not path.exists() or path.read_text(encoding="utf-8") != content:
+            raise RuntimeError(f"Generated file is missing or out of date: {path}")
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+
 def main() -> None:
-
-    parser = argparse.ArgumentParser(
-        description="TinyCNN JSON-to-Verilog configuration compiler."
-    )
-
-    parser.add_argument(
-        "--config",
-        type=Path,
-        default=CONFIG_PATH,
-        help="Path to master JSON configuration.",
-    )
-
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="Check whether the generated header is up to date.",
-    )
-
+    parser = argparse.ArgumentParser(description="Compile TinyCNN JSON into RTL configuration files.")
+    parser.add_argument("--config", type=Path, default=CONFIG_PATH)
+    parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-
     source = load_config(args.config)
-    source_hash = config_hash(source)
-
-    config = resolve_config(source)
-
-    validate_config(config)
-
-    header = generate_verilog_header(
-        config,
-        source_hash,
-        check_only=args.check,
-    )
-
-    print_summary(config, source_hash)
-
-    print(f"Generated header: {header.relative_to(PROJECT_ROOT)}")
-
+    digest = sha256_config(source)
+    cfg = resolve_config(source)
+    d = validate_and_derive(cfg)
+    write_or_check(GLOBAL_HEADER, build_global_header(cfg, digest, d), args.check)
+    write_or_check(LAYER_PACKAGE, build_layer_package(cfg, digest, d), args.check)
+    print("\n========== DXL TINYCNN CONFIG ==========")
+    print(f"Profile          : {cfg['image'].get('active_profile', 'direct')}")
+    print(f"Input            : {cfg['image']['input_width']}x{cfg['image']['input_height']}x{cfg['image']['input_channels']}")
+    print(f"Layers           : {d['num_layers']}")
+    print(f"Parameters       : {d['total_parameters']}")
+    print(f"MACs             : {d['total_macs']}")
+    for x in d["layers"]:
+        print(f"[{x['index']}] {x['name']:<16} {x['type']:<16} {x['input_h']}x{x['input_w']}x{x['input_ch']} -> {x['output_h']}x{x['output_w']}x{x['output_ch']} | params={x['parameter_count']} | MACs={x['mac_count']}")
+    print(f"SHA256           : {digest}")
+    print(f"Global header    : {GLOBAL_HEADER.relative_to(PROJECT_ROOT)}")
+    print(f"Layer package    : {LAYER_PACKAGE.relative_to(PROJECT_ROOT)}")
     if args.check:
-        print("[PASS] Generated header matches master JSON.")
+        print("[PASS] Generated configuration is up to date.")
 
 
 if __name__ == "__main__":
