@@ -1,3 +1,4 @@
+
 {
   "hardware": {
     "board": "Cmod_S7_25",
@@ -152,19 +153,13 @@
         "stride": 1,
         "padding": 1,
         "use_bias": true,
-        "activation": "relu",
-        "pooling": {
-          "type": "max",
-          "kernel_h": 2,
-          "kernel_w": 2,
-          "stride": 2
-        }
+        "activation": "relu"
       },
       {
         "name": "conv2",
         "type": "conv2d",
         "in_channels": 16,
-        "out_channels": 32,
+        "out_channels": 16,
         "kernel_h": 3,
         "kernel_w": 3,
         "stride": 1,
@@ -181,6 +176,18 @@
       {
         "name": "conv3",
         "type": "conv2d",
+        "in_channels": 16,
+        "out_channels": 32,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu"
+      },
+      {
+        "name": "conv4",
+        "type": "conv2d",
         "in_channels": 32,
         "out_channels": 32,
         "kernel_h": 3,
@@ -197,9 +204,21 @@
         }
       },
       {
-        "name": "conv4",
+        "name": "conv5",
         "type": "conv2d",
         "in_channels": 32,
+        "out_channels": 64,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu"
+      },
+      {
+        "name": "conv6",
+        "type": "conv2d",
+        "in_channels": 64,
         "out_channels": 64,
         "kernel_h": 3,
         "kernel_w": 3,

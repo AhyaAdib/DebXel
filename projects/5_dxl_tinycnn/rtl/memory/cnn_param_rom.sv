@@ -3,93 +3,83 @@
 `include "dxl_tinycnn_config.vh"
 
 module cnn_param_rom #(
-    parameter string WEIGHT_INIT_FILE = "cnn_weights.hex",
-    parameter string BIAS_INIT_FILE   = "cnn_biases.hex"
+    parameter WEIGHT_INIT_FILE = "param/cnn_weights.hex",
+    parameter BIAS_INIT_FILE   = "param/cnn_biases.hex"
 )(
     input  logic clk,
     input  logic rst,
 
-    // Weight memory interface
+    // Weight ROM
     input  logic weight_rd_en,
-    input  logic [
-        (`CNN_TOTAL_WEIGHTS > 1) ? $clog2(`CNN_TOTAL_WEIGHTS)-1 : 0
-    ] weight_addr,
+    input  logic [$clog2(`CNN_TOTAL_WEIGHTS)-1:0] weight_addr,
     output logic signed [`CNN_WEIGHT_BITS-1:0] weight_data,
     output logic weight_valid,
 
-    // Bias memory interface
+    // Bias ROM
     input  logic bias_rd_en,
-    input  logic [
-        (`CNN_TOTAL_BIASES > 1) ? $clog2(`CNN_TOTAL_BIASES)-1 : 0
-    ] bias_addr,
+    input  logic [$clog2(`CNN_TOTAL_BIASES)-1:0] bias_addr,
     output logic signed [`CNN_BIAS_BITS-1:0] bias_data,
     output logic bias_valid
 );
 
-    localparam int unsigned WEIGHT_DEPTH = (`CNN_TOTAL_WEIGHTS > 0) ? `CNN_TOTAL_WEIGHTS : 1;
-    localparam int unsigned BIAS_DEPTH   = (`CNN_TOTAL_BIASES   > 0) ? `CNN_TOTAL_BIASES   : 1;
+    localparam int unsigned WEIGHT_DEPTH = `CNN_TOTAL_WEIGHTS;
+    localparam int unsigned BIAS_DEPTH   = `CNN_TOTAL_BIASES;
 
-    localparam int unsigned WEIGHT_ADDR_W = (WEIGHT_DEPTH > 1) ? $clog2(WEIGHT_DEPTH) : 1;
-    localparam int unsigned BIAS_ADDR_W   = (BIAS_DEPTH   > 1) ? $clog2(BIAS_DEPTH)   : 1;
+    localparam int unsigned WEIGHT_ADDR_W =
+        (WEIGHT_DEPTH > 1) ? $clog2(WEIGHT_DEPTH) : 1;
 
-    // Flat memory arrays
-    logic signed [`CNN_WEIGHT_BITS-1:0] weight_mem [0:WEIGHT_DEPTH-1];
-    logic signed [`CNN_BIAS_BITS-1:0]   bias_mem   [0:BIAS_DEPTH-1];
+    localparam int unsigned BIAS_ADDR_W =
+        (BIAS_DEPTH > 1) ? $clog2(BIAS_DEPTH) : 1;
 
-    integer i;
+    (* rom_style = "block" *)
+    logic signed [`CNN_WEIGHT_BITS-1:0]
+        weight_mem [0:WEIGHT_DEPTH-1];
+
+    (* rom_style = "block" *)
+    logic signed [`CNN_BIAS_BITS-1:0]
+        bias_mem [0:BIAS_DEPTH-1];
+
+    logic weight_addr_valid;
+    logic bias_addr_valid;
+
+    // Address validation
+    always_comb begin
+        weight_addr_valid =
+            (int'(weight_addr) < WEIGHT_DEPTH);
+
+        bias_addr_valid =
+            (int'(bias_addr) < BIAS_DEPTH);
+    end
 
     // Memory initialization
     initial begin
-        for (i = 0; i < WEIGHT_DEPTH; i = i + 1) begin
-            weight_mem[i] = '0;
-        end
-
-        for (i = 0; i < BIAS_DEPTH; i = i + 1) begin
-            bias_mem[i] = '0;
-        end
-
-        if (WEIGHT_INIT_FILE != "") begin
+        if (WEIGHT_INIT_FILE != "")
             $readmemh(WEIGHT_INIT_FILE, weight_mem);
-        end
 
-        if (BIAS_INIT_FILE != "") begin
+        if (BIAS_INIT_FILE != "")
             $readmemh(BIAS_INIT_FILE, bias_mem);
-        end
     end
 
-    // Synchronous weight read (1-cycle latency)
+    // Synchronous weight read
     always_ff @(posedge clk) begin
-        if (rst) begin
-            weight_data  <= '0;
-            weight_valid <= 1'b0;
-        end else begin
-            weight_valid <= 1'b0;
-            weight_data  <= '0;
-
-            if (weight_rd_en) begin
-                if (weight_addr < WEIGHT_ADDR_W'(WEIGHT_DEPTH)) begin
-                    weight_data  <= weight_mem[weight_addr];
-                    weight_valid <= 1'b1;
-                end
-            end
-        end
+        if (weight_rd_en && weight_addr_valid)
+            weight_data <= weight_mem[weight_addr];
     end
 
-    // Synchronous bias read (1-cycle latency)
+    // Synchronous bias read
+    always_ff @(posedge clk) begin
+        if (bias_rd_en && bias_addr_valid)
+            bias_data <= bias_mem[bias_addr];
+    end
+
+    // Read response validity
     always_ff @(posedge clk) begin
         if (rst) begin
-            bias_data  <= '0;
-            bias_valid <= 1'b0;
+            weight_valid <= 1'b0;
+            bias_valid   <= 1'b0;
         end else begin
-            bias_valid <= 1'b0;
-            bias_data  <= '0;
-
-            if (bias_rd_en) begin
-                if (bias_addr < BIAS_ADDR_W'(BIAS_DEPTH)) begin
-                    bias_data  <= bias_mem[bias_addr];
-                    bias_valid <= 1'b1;
-                end
-            end
+            weight_valid <= weight_rd_en && weight_addr_valid;
+            bias_valid   <= bias_rd_en && bias_addr_valid;
         end
     end
 

@@ -1,0 +1,192 @@
+[
+  {
+    "experiment": "rgb_4conv_32-64-64-128_lr_0.004",
+    "model": "rgb 4conv 32-64-64-128",
+    "lr": 0.004,
+    "params": 132228,
+    "macs": 9144320,
+    "best_epoch": 177,
+    "best_val_acc": 0.853,
+    "seconds": 326.3
+  },
+  {
+    "experiment": "gray_4conv_32-64-64-128_lr_0.004",
+    "model": "gray 4conv 32-64-64-128",
+    "lr": 0.004,
+    "params": 131652,
+    "macs": 8554496,
+    "best_epoch": 183,
+    "best_val_acc": 0.852,
+    "seconds": 318.6
+  },
+  {
+    "experiment": "rgb_6conv_16x2-32x2-64x2_lr_0.004",
+    "model": "rgb 6conv 16x2-32x2-64x2",
+    "lr": 0.004,
+    "params": 76180,
+    "macs": 9883648,
+    "best_epoch": 154,
+    "best_val_acc": 0.8515,
+    "seconds": 372.3
+  },
+  {
+    "experiment": "rgb_4conv_32-64-64-128_lr_0.008",
+    "model": "rgb 4conv 32-64-64-128",
+    "lr": 0.008,
+    "params": 132228,
+    "macs": 9144320,
+    "best_epoch": 174,
+    "best_val_acc": 0.8495,
+    "seconds": 342.5
+  },
+  {
+    "experiment": "rgb_4conv_32-64-64-128_lr_0.002",
+    "model": "rgb 4conv 32-64-64-128",
+    "lr": 0.002,
+    "params": 132228,
+    "macs": 9144320,
+    "best_epoch": 127,
+    "best_val_acc": 0.8485,
+    "seconds": 344.6
+  },
+  {
+    "experiment": "rgb_4conv_32-64-64-128_lr_0.001",
+    "model": "rgb 4conv 32-64-64-128",
+    "lr": 0.001,
+    "params": 132228,
+    "macs": 9144320,
+    "best_epoch": 144,
+    "best_val_acc": 0.8455,
+    "seconds": 351.5
+  },
+  {
+    "experiment": "gray_6conv_16x2-32x2-64x2_lr_0.004",
+    "model": "gray 6conv 16x2-32x2-64x2",
+    "lr": 0.004,
+    "params": 75892,
+    "macs": 9588736,
+    "best_epoch": 186,
+    "best_val_acc": 0.8455,
+    "seconds": 354.9
+  },
+  {
+    "experiment": "gray_5conv_16x2-32x2-64_lr_0.004",
+    "model": "gray 5conv 16x2-32x2-64",
+    "lr": 0.004,
+    "params": 38964,
+    "macs": 7229440,
+    "best_epoch": 165,
+    "best_val_acc": 0.84,
+    "seconds": 329.7
+  },
+  {
+    "experiment": "rgb_5conv_16x2-32x2-64_lr_0.004",
+    "model": "rgb 5conv 16x2-32x2-64",
+    "lr": 0.004,
+    "params": 39252,
+    "macs": 7524352,
+    "best_epoch": 164,
+    "best_val_acc": 0.835,
+    "seconds": 343.0
+  },
+  {
+    "experiment": "rgb_3conv_16-32-64_lr_0.004",
+    "model": "rgb 3conv 16-32-64",
+    "lr": 0.004,
+    "params": 27684,
+    "macs": 2805760,
+    "best_epoch": 190,
+    "best_val_acc": 0.833,
+    "seconds": 289.8
+  },
+  {
+    "experiment": "rgb_3conv-5x5_16-32-64_lr_0.004",
+    "model": "rgb 3conv-5x5 16-32-64",
+    "lr": 0.004,
+    "params": 69412,
+    "macs": 7786496,
+    "best_epoch": 183,
+    "best_val_acc": 0.8315,
+    "seconds": 314.1
+  },
+  {
+    "experiment": "rgb_4conv_16-32-32-64_lr_0.004",
+    "model": "rgb 4conv 16-32-32-64",
+    "lr": 0.004,
+    "params": 33860,
+    "macs": 2507776,
+    "best_epoch": 161,
+    "best_val_acc": 0.831,
+    "seconds": 325.7
+  },
+  {
+    "experiment": "gray_3conv_16-32-64_lr_0.004",
+    "model": "gray 3conv 16-32-64",
+    "lr": 0.004,
+    "params": 27396,
+    "macs": 2510848,
+    "best_epoch": 172,
+    "best_val_acc": 0.8265,
+    "seconds": 303.2
+  },
+  {
+    "experiment": "gray_4conv_16-32-32-64_lr_0.004",
+    "model": "gray 4conv 16-32-32-64",
+    "lr": 0.004,
+    "params": 33572,
+    "macs": 2212864,
+    "best_epoch": 164,
+    "best_val_acc": 0.8235,
+    "seconds": 331.3
+  },
+  {
+    "experiment": "gray_3conv-5x5_16-32-64_lr_0.004",
+    "model": "gray 3conv-5x5 16-32-64",
+    "lr": 0.004,
+    "params": 68612,
+    "macs": 6967296,
+    "best_epoch": 181,
+    "best_val_acc": 0.822,
+    "seconds": 312.0
+  },
+  {
+    "experiment": "rgb_2conv_16-32_lr_0.004",
+    "model": "rgb 2conv 16-32",
+    "lr": 0.004,
+    "params": 13284,
+    "macs": 1630208,
+    "best_epoch": 151,
+    "best_val_acc": 0.796,
+    "seconds": 264.4
+  },
+  {
+    "experiment": "rgb_4conv_8-16-32-32_lr_0.004",
+    "model": "rgb 4conv 8-16-32-32",
+    "lr": 0.004,
+    "params": 15796,
+    "macs": 958976,
+    "best_epoch": 179,
+    "best_val_acc": 0.7915,
+    "seconds": 316.2
+  },
+  {
+    "experiment": "gray_4conv_8-16-32-32_lr_0.004",
+    "model": "gray 4conv 8-16-32-32",
+    "lr": 0.004,
+    "params": 15652,
+    "macs": 811520,
+    "best_epoch": 174,
+    "best_val_acc": 0.791,
+    "seconds": 327.7
+  },
+  {
+    "experiment": "gray_2conv_16-32_lr_0.004",
+    "model": "gray 2conv 16-32",
+    "lr": 0.004,
+    "params": 12996,
+    "macs": 1335296,
+    "best_epoch": 178,
+    "best_val_acc": 0.782,
+    "seconds": 264.9
+  }
+]

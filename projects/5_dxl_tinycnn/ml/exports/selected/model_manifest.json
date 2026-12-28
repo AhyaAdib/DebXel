@@ -1,0 +1,212 @@
+{
+  "selected": {
+    "name": "rgb_6conv_16x2-32x2-64x2_lr_0.004",
+    "ch": 3,
+    "float_val": 0.8515,
+    "int_val": 0.852,
+    "float_test": 0.844,
+    "int_test": 0.8455,
+    "saturations": 0,
+    "params": 76180,
+    "n_weights": 75952,
+    "n_biases": 228,
+    "weight_bits": 607616,
+    "weight_bytes": 75952,
+    "bias_bytes": 912,
+    "input_bytes": 3072,
+    "act_bytes": 32768,
+    "macs": 9883648,
+    "acc_bits": 27,
+    "bram36": 37,
+    "ms_seq": 823.6373333333333,
+    "ms_par": 12.354560000000001,
+    "uart_ms": 266.6666666666667,
+    "pareto": true
+  },
+  "class_names": [
+    "cat",
+    "dog",
+    "deer",
+    "horse"
+  ],
+  "fractional_bits": 7,
+  "input_hwc": [
+    32,
+    32,
+    3
+  ],
+  "layers": [
+    {
+      "name": "conv1",
+      "weights": 432,
+      "biases": 16,
+      "weight_shape": [
+        16,
+        3,
+        3,
+        3
+      ],
+      "spec": {
+        "name": "conv1",
+        "type": "conv2d",
+        "in_channels": 3,
+        "out_channels": 16,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu"
+      }
+    },
+    {
+      "name": "conv2",
+      "weights": 2304,
+      "biases": 16,
+      "weight_shape": [
+        16,
+        3,
+        3,
+        16
+      ],
+      "spec": {
+        "name": "conv2",
+        "type": "conv2d",
+        "in_channels": 16,
+        "out_channels": 16,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      }
+    },
+    {
+      "name": "conv3",
+      "weights": 4608,
+      "biases": 32,
+      "weight_shape": [
+        32,
+        3,
+        3,
+        16
+      ],
+      "spec": {
+        "name": "conv3",
+        "type": "conv2d",
+        "in_channels": 16,
+        "out_channels": 32,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu"
+      }
+    },
+    {
+      "name": "conv4",
+      "weights": 9216,
+      "biases": 32,
+      "weight_shape": [
+        32,
+        3,
+        3,
+        32
+      ],
+      "spec": {
+        "name": "conv4",
+        "type": "conv2d",
+        "in_channels": 32,
+        "out_channels": 32,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      }
+    },
+    {
+      "name": "conv5",
+      "weights": 18432,
+      "biases": 64,
+      "weight_shape": [
+        64,
+        3,
+        3,
+        32
+      ],
+      "spec": {
+        "name": "conv5",
+        "type": "conv2d",
+        "in_channels": 32,
+        "out_channels": 64,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu"
+      }
+    },
+    {
+      "name": "conv6",
+      "weights": 36864,
+      "biases": 64,
+      "weight_shape": [
+        64,
+        3,
+        3,
+        64
+      ],
+      "spec": {
+        "name": "conv6",
+        "type": "conv2d",
+        "in_channels": 64,
+        "out_channels": 64,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      }
+    },
+    {
+      "name": "classifier",
+      "weights": 4096,
+      "biases": 4,
+      "weight_shape": [
+        4,
+        1024
+      ],
+      "spec": {
+        "name": "classifier",
+        "type": "fully_connected",
+        "out_features": 4,
+        "use_bias": true,
+        "activation": "none"
+      }
+    }
+  ]
+}

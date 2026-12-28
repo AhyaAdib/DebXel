@@ -1,6 +1,6 @@
 {
   "model": "dxl_tinycnn_classifier",
-  "config_sha256": "4aa057a5738ebec247f6a640a18e858a232159d635327806198d55d133fd24c7",
+  "config_sha256": "e7449f7bcd4cc30c63198d79059a9d3bde09ce9cf506378ce53f1e4557fb3694",
   "class_names": [
     "cat",
     "dog",
@@ -35,8 +35,8 @@
     "rounding_rule": "(acc + 2^(f-1)) >> f"
   },
   "metrics": {
-    "fp32_test_accuracy": 0.8035,
-    "int_test_accuracy": 0.80325
+    "fp32_test_accuracy": 0.85175,
+    "int_test_accuracy": 0.8495
   },
   "layers": [
     {
@@ -45,19 +45,19 @@
       "activation": "relu",
       "weight_layout": "OHWI",
       "weight_shape": [
-        16,
+        32,
         3,
         3,
         3
       ],
       "bias_shape": [
-        16
+        32
       ],
       "spec": {
         "name": "conv1",
         "type": "conv2d",
         "in_channels": 3,
-        "out_channels": 16,
+        "out_channels": 32,
         "kernel_h": 3,
         "kernel_w": 3,
         "stride": 1,
@@ -71,96 +71,16 @@
           "stride": 2
         }
       },
-      "parameter_count": 448,
+      "parameter_count": 896,
       "files": {
-        "conv1_weight.npy": "55cee2d7a61e5dea2ec63fb072ba68f77dd658ed226c295dfdfe2df6db06d1f5",
-        "conv1_weight.hex": "31bb5a477e43df76a55d91f78709930320a12f8385c6c1362c4a4c5157a11d4d",
-        "conv1_bias.npy": "1087cc7444e5a96f11bcf38ef10705cea84236b106e27884cba8efa81ab3bc33",
-        "conv1_bias.hex": "0fd3933a95cd58c7c6d4b643a1d1d5ab8fa6f4a7e205581eb070d2c7d1fd84f2"
+        "conv1_weight.npy": "2173499b7469dff936960c520fa95dcbf2e44750b33da2ee5b080874b310b63d",
+        "conv1_weight.hex": "ee9699074daa45eedc076d5c7271a5b4eeabb15d891d8bda873b074fb4c90e37",
+        "conv1_bias.npy": "7dd78ee81398654f9ff6b3972bd3db8d0f4ff08ceb5bc782414aee891b8818d1",
+        "conv1_bias.hex": "c405c2f515b7123b0fdd419d419ad57f3067c4953fb304474cc8d6f152e69ab0"
       }
     },
     {
       "name": "conv2",
-      "type": "conv2d",
-      "activation": "relu",
-      "weight_layout": "OHWI",
-      "weight_shape": [
-        32,
-        3,
-        3,
-        16
-      ],
-      "bias_shape": [
-        32
-      ],
-      "spec": {
-        "name": "conv2",
-        "type": "conv2d",
-        "in_channels": 16,
-        "out_channels": 32,
-        "kernel_h": 3,
-        "kernel_w": 3,
-        "stride": 1,
-        "padding": 1,
-        "use_bias": true,
-        "activation": "relu",
-        "pooling": {
-          "type": "max",
-          "kernel_h": 2,
-          "kernel_w": 2,
-          "stride": 2
-        }
-      },
-      "parameter_count": 4640,
-      "files": {
-        "conv2_weight.npy": "aa5f1043ff1ba5479f39031e8c016bc800f9778d4f847204db975c8ff974a240",
-        "conv2_weight.hex": "605754a4a09067d2c2a08f14621208c27da441661fd67617a445149fbadf9727",
-        "conv2_bias.npy": "d322d5c9bc0b8ea7ee9d2b5ecef8becd2700ea689c42d1c63f18196973642b3a",
-        "conv2_bias.hex": "624a8d5337ac5fb098e93e67eae0fc7221edcd2d37da8e5464a03a9bc8aa5987"
-      }
-    },
-    {
-      "name": "conv3",
-      "type": "conv2d",
-      "activation": "relu",
-      "weight_layout": "OHWI",
-      "weight_shape": [
-        32,
-        3,
-        3,
-        32
-      ],
-      "bias_shape": [
-        32
-      ],
-      "spec": {
-        "name": "conv3",
-        "type": "conv2d",
-        "in_channels": 32,
-        "out_channels": 32,
-        "kernel_h": 3,
-        "kernel_w": 3,
-        "stride": 1,
-        "padding": 1,
-        "use_bias": true,
-        "activation": "relu",
-        "pooling": {
-          "type": "max",
-          "kernel_h": 2,
-          "kernel_w": 2,
-          "stride": 2
-        }
-      },
-      "parameter_count": 9248,
-      "files": {
-        "conv3_weight.npy": "97a2ff5b68f772a3b1fac9aea69eefd5dee9780e04fad1fe6298d3dbf3a531aa",
-        "conv3_weight.hex": "9c83daf980701d87fa7ff7d931e2610b74f333aa0a61e5c32d2e3d79f22f7c2a",
-        "conv3_bias.npy": "7f960d7b6d3332dec70e2a24b8bc64c52e7ac3f01f146543c800d47e9eaef4c1",
-        "conv3_bias.hex": "d41afe44f1e72bc4e9e0a6fb65f87094b20902de1b14df12699cee0b927125a3"
-      }
-    },
-    {
-      "name": "conv4",
       "type": "conv2d",
       "activation": "relu",
       "weight_layout": "OHWI",
@@ -174,7 +94,7 @@
         64
       ],
       "spec": {
-        "name": "conv4",
+        "name": "conv2",
         "type": "conv2d",
         "in_channels": 32,
         "out_channels": 64,
@@ -193,10 +113,90 @@
       },
       "parameter_count": 18496,
       "files": {
-        "conv4_weight.npy": "30e5da5b339124d408c52b4fc534a7c64d771ae60998753daa3e4e4cac8a0e5a",
-        "conv4_weight.hex": "25619069aae7c759383e38300bad16671ed40521b160ed5309e7e439fd220255",
-        "conv4_bias.npy": "e808fbef3eecf9b46adade93ced5e15fd157fed1faba5084d3a803d65fc71302",
-        "conv4_bias.hex": "35b4883e4ff5566d9cb1e789905a84271045f1b7914eae710c9efd48144ca14e"
+        "conv2_weight.npy": "d078f797bb5f293c6e077e5bc0427a26668865870c66cce959469c7aee124f99",
+        "conv2_weight.hex": "063889d1262ab3eb160519d7116be5a98af6f432194c253fd8a3b362cd8a03d7",
+        "conv2_bias.npy": "c54e6b6558b57800aebe25e30b6bcce45095f1a47f93da03a0eee6b79320bb56",
+        "conv2_bias.hex": "fc3ffdd98706ab4daab6542bee7e08556a79b446d6b0f089c42b9ccc46e554a6"
+      }
+    },
+    {
+      "name": "conv3",
+      "type": "conv2d",
+      "activation": "relu",
+      "weight_layout": "OHWI",
+      "weight_shape": [
+        64,
+        3,
+        3,
+        64
+      ],
+      "bias_shape": [
+        64
+      ],
+      "spec": {
+        "name": "conv3",
+        "type": "conv2d",
+        "in_channels": 64,
+        "out_channels": 64,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      },
+      "parameter_count": 36928,
+      "files": {
+        "conv3_weight.npy": "26ff5a80a6b579bf2bc24c14961dc3145ecb25efd5c029fc7238ebe0e5f4ab08",
+        "conv3_weight.hex": "d90e4fbfe6e46030d8a8f3d5d3a4ef5331948057a5e7ddefab260b4bfdd66f7c",
+        "conv3_bias.npy": "1711255a94f24a8b7eb527207da7b4e982df4090cecc6c85297daff0d5e3fcbd",
+        "conv3_bias.hex": "8c6e2a5ddb49605e83cd1931710ff10e3836c8078dbeb2e82c6b343785ab242b"
+      }
+    },
+    {
+      "name": "conv4",
+      "type": "conv2d",
+      "activation": "relu",
+      "weight_layout": "OHWI",
+      "weight_shape": [
+        128,
+        3,
+        3,
+        64
+      ],
+      "bias_shape": [
+        128
+      ],
+      "spec": {
+        "name": "conv4",
+        "type": "conv2d",
+        "in_channels": 64,
+        "out_channels": 128,
+        "kernel_h": 3,
+        "kernel_w": 3,
+        "stride": 1,
+        "padding": 1,
+        "use_bias": true,
+        "activation": "relu",
+        "pooling": {
+          "type": "max",
+          "kernel_h": 2,
+          "kernel_w": 2,
+          "stride": 2
+        }
+      },
+      "parameter_count": 73856,
+      "files": {
+        "conv4_weight.npy": "d5e245860b9fc89399c075d00742cda0aba9f039ff6484cc0d8a14c1f322c9e2",
+        "conv4_weight.hex": "8e3f1e452ed031fcb06ec0c55b3440ba7f7b9450f1b484dd2d866d2556c19e39",
+        "conv4_bias.npy": "2fd327d377f97045dea1704cb628717e73e3acdeca69614a20fb7c1478dd6abf",
+        "conv4_bias.hex": "39d00bf862a15ace9736575bb679bb6562b931d4eb682f4c5114736c4e9acaff"
       }
     },
     {
@@ -206,7 +206,7 @@
       "weight_layout": "OI (input in HWC order)",
       "weight_shape": [
         4,
-        256
+        512
       ],
       "bias_shape": [
         4
@@ -218,12 +218,12 @@
         "use_bias": true,
         "activation": "none"
       },
-      "parameter_count": 1028,
+      "parameter_count": 2052,
       "files": {
-        "classifier_weight.npy": "c59711025874d5c56901ac431594f61065e3248c393695cfe11fc2fab0c4f4e8",
-        "classifier_weight.hex": "d6996301336c7479d1eae7caf49f3e9cc6eccdc29bdd07a34c26d47132790a42",
-        "classifier_bias.npy": "dde238abd2009bc51d7e09475744bc6367f0390e2ff013c9bc2d9c1dfee1858f",
-        "classifier_bias.hex": "b4e4dbf53e211633791813afb94e5b5ab0e40a73633f72520a107f29489c8faf"
+        "classifier_weight.npy": "b2c30112c419c5e5a6443c2b309ce1adbe9f704e28999f515813c60dd47ff80b",
+        "classifier_weight.hex": "2993d38f598f334ed64aa0ad43937b3d6bd8346cb521bfe58081b5e9ef62e74b",
+        "classifier_bias.npy": "81ad4bd2c273108066323213cee70bf23971388db29843ea0b5c1783911a2f72",
+        "classifier_bias.hex": "86e49a9ae4aeba9c39a46ea29cf5cd0914bba1f0a6c2122ae70e999b548462e0"
       }
     }
   ]

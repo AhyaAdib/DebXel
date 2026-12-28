@@ -1,14 +1,28 @@
 {
-  "fp32_test_accuracy": "80.35%",
-  "int_test_accuracy": "80.33%",
-  "parameters": 33860,
-  "macs": 2507776,
-  "best_epoch": 80,
+  "fp32_test_accuracy": "85.17%",
+  "int_test_accuracy": "84.95%",
+  "parameters": 132228,
+  "macs": 9144320,
+  "best_epoch": 177,
   "experiments_run": [
-    "exp_01_baseline",
-    "exp_02_channels",
-    "exp_03_depth",
-    "exp_04_kernel",
-    "exp_05_lr"
+    "gray_2conv_16-32_lr_0.004",
+    "gray_3conv-5x5_16-32-64_lr_0.004",
+    "gray_3conv_16-32-64_lr_0.004",
+    "gray_4conv_16-32-32-64_lr_0.004",
+    "gray_4conv_32-64-64-128_lr_0.004",
+    "gray_4conv_8-16-32-32_lr_0.004",
+    "gray_5conv_16x2-32x2-64_lr_0.004",
+    "gray_6conv_16x2-32x2-64x2_lr_0.004",
+    "rgb_2conv_16-32_lr_0.004",
+    "rgb_3conv-5x5_16-32-64_lr_0.004",
+    "rgb_3conv_16-32-64_lr_0.004",
+    "rgb_4conv_16-32-32-64_lr_0.004",
+    "rgb_4conv_32-64-64-128_lr_0.001",
+    "rgb_4conv_32-64-64-128_lr_0.002",
+    "rgb_4conv_32-64-64-128_lr_0.004",
+    "rgb_4conv_32-64-64-128_lr_0.008",
+    "rgb_4conv_8-16-32-32_lr_0.004",
+    "rgb_5conv_16x2-32x2-64_lr_0.004",
+    "rgb_6conv_16x2-32x2-64x2_lr_0.004"
   ]
 }
