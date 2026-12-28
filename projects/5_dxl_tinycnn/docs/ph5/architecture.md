@@ -134,22 +134,21 @@ Target device:
 
 Existing architecture:
 
-```text
-UART RX
-   |
-Input Frame Handling
-   |
-Streaming Line Buffer
-   |
-Convolution Window Generator
-   |
-MAC Datapath
-   |
-Convolution Controller
-   |
-Output FIFO
-   |
-UART TX
+```mermaid
+flowchart TD
+n0["UART RX"] --> n1["Input Frame Handling"]
+n1["Input Frame Handling"] --> n2["Streaming Line Buffer"]
+n2["Streaming Line Buffer"] --> n3["Convolution Window Generator"]
+n3["Convolution Window Generator"] --> n4["MAC Datapath"]
+n4["MAC Datapath"] --> n5["Convolution Controller"]
+n5["Convolution Controller"] --> n6["Output FIFO"]
+n6["Output FIFO"] --> n7["UART TX"]
+class n1,n2,n3,n4,n5,n6 fpga
+class n0,n7 end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
 ```
 
 PH4 established:
@@ -208,70 +207,38 @@ The primary architectural change is the transition from a fixed convolution pipe
 
 ## 3.1 Proposed architecture
 
-```text
-                   HOST COMPUTER
-                         |
-                  Python / Jupyter
-                         |
-          +--------------+--------------+
-          |                             |
-      Input Image                   CNN Model
-          |                             |
-     RGB Preprocessing              Model Export
-          |                             |
-     Image Quantization             Weight Quantization
-          |                             |
-     Input Serialization            Model Manifest
-          |                             |
-          +--------------+--------------+
-                         |
-                    UART Interface
-                         |
-                    FPGA SYSTEM
-                         |
-                   Packet Controller
-                         |
-                Input / Model Manager
-                         |
-                  Layer Scheduler
-                         |
-          +--------------+--------------+
-          |                             |
-     Feature Memory                Parameter Memory
-          |                       Weights / Biases
-          +--------------+--------------+
-                         |
-                  CNN COMPUTE ENGINE
-                         |
-                 Reusable MAC Engine
-                         |
-                 Convolution Engine
-                         |
-                    Bias Addition
-                         |
-                    Activation
-                         |
-                      Pooling
-                         |
-                Intermediate Feature Map
-                         |
-                   Next CNN Layer
-                         |
-                  Fully Connected
-                         |
-                    Argmax Engine
-                         |
-                 Classification Result
-                         |
-                    Output FIFO
-                         |
-                       UART TX
-                         |
-                   HOST COMPUTER
-                         |
-                 Software Comparison
-                         |
-                  Accuracy / Latency
+```mermaid
+flowchart TD
+subgraph PREP["Host computer: Python / Jupyter"]
+  direction TB
+  IMG["Input Image"] --> PRE["RGB Preprocessing"] --> IQ["Image Quantization"] --> SER["Input Serialization"]
+  MOD["CNN Model"] --> EXP["Model Export"] --> WQ["Weight Quantization"] --> MAN["Model Manifest"]
+end
+SER --> UART(["UART Interface"])
+MAN --> UART
+subgraph FPGA["FPGA system"]
+  direction TB
+  PKT["Packet Controller"] --> MGR["Input / Model Manager"] --> SCH["Layer Scheduler"]
+  SCH --> FM[("Feature Memory")]
+  SCH --> PM[("Parameter Memory<br/>Weights / Biases")]
+  subgraph ENG["CNN compute engine"]
+    direction TB
+    MAC["Reusable MAC Engine"] --> CONV["Convolution Engine"] --> BIAS["Bias Addition"] --> ACT["Activation"] --> POOL["Pooling"]
+  end
+  FM --> MAC
+  PM --> MAC
+  POOL --> IFM["Intermediate Feature Map"] --> NEXT["Next CNN Layer"] --> FCL["Fully Connected"] --> ARG["Argmax Engine"] --> RES["Classification Result"] --> OF["Output FIFO"] --> TX["UART TX"]
+end
+UART --> PKT
+TX --> HOST["Host computer"] --> CMP["Software Comparison"] --> ACC["Accuracy / Latency"]
+class IMG,PRE,IQ,SER,MOD,EXP,WQ,MAN,HOST,CMP,ACC host
+class PKT,MGR,SCH,MAC,CONV,BIAS,ACT,POOL,IFM,NEXT,FCL,ARG,RES,OF,TX fpga
+class FM,PM mem
+class UART end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
 ```
 
 This is the target logical architecture.
@@ -315,26 +282,22 @@ This file defines the complete project configuration.
 
 Configuration-dependent artifacts must be generated or validated against this source.
 
-```text
-                 dxl_tinycnn.json
-                  MASTER CONFIG
-                        |
-              Configuration Validator
-                        |
-               Configuration Compiler
-                        |
-          +-------------+-------------+
-          |             |             |
-       Python       Verilog VH     SystemVerilog
-       Config       Global Config   Layer Package
-          |             |             |
-      ML Pipeline    RTL Modules   Layer Scheduler
-          |             |             |
-      Model Export   Hardware      Testbench
-          |             |             |
-          +-------------+-------------+
-                        |
-                  Verification
+```mermaid
+flowchart TD
+J["dxl_tinycnn.json<br/>Master config"] --> V["Configuration Validator"] --> C["Configuration Compiler"]
+C --> P1["Python Config"] --> P2["ML Pipeline"] --> P3["Model Export"]
+C --> H1["Verilog VH<br/>Global Config"] --> H2["RTL Modules"] --> H3["Hardware"]
+C --> S1["SystemVerilog<br/>Layer Package"] --> S2["Layer Scheduler"] --> S3["Testbench"]
+P3 --> VER["Verification"]
+H3 --> VER
+S3 --> VER
+class P1,P2,P3 host
+class H1,H2,H3,S1,S2,S3 fpga
+class J,VER end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
 ```
 
 The JSON remains the source of truth.
@@ -468,39 +431,39 @@ The configuration compiler must automatically calculate:
 
 For convolution:
 
-$$
+```math
 H_{out} =
 \left\lfloor
 \frac{H_{in}+2P-K_h}{S}
 \right\rfloor+1
-$$
+```
 
-$$
+```math
 W_{out} =
 \left\lfloor
 \frac{W_{in}+2P-K_w}{S}
 \right\rfloor+1
-$$
+```
 
 For convolution MAC operations:
 
-$$
+```math
 MACs =
 H_{out}W_{out}C_{out}K_hK_wC_{in}
-$$
+```
 
 For parameter count:
 
-$$
+```math
 P =
 C_{out}C_{in}K_hK_w+C_{out}
-$$
+```
 
 The fully connected layer uses:
 
-$$
+```math
 P = N_{in}N_{out}+N_{out}
-$$
+```
 
 The compiler must reject inconsistent layer connections and invalid dimensions.
 
@@ -563,28 +526,24 @@ Every configuration must remain compatible with the available compute units, mem
 
 ## 5.1 Development pipeline
 
-```text
-Dataset
-   |
-Dataset Exploration
-   |
-Dataset Preprocessing
-   |
-CNN Architecture
-   |
-Training Experiments
-   |
-Model Evaluation
-   |
-Checkpoint Selection
-   |
-Weight Export
-   |
-Quantization
-   |
-Integer Inference
-   |
-FPGA Model Export
+```mermaid
+flowchart TD
+n0["Dataset"] --> n1["Dataset Exploration"]
+n1["Dataset Exploration"] --> n2["Dataset Preprocessing"]
+n2["Dataset Preprocessing"] --> n3["CNN Architecture"]
+n3["CNN Architecture"] --> n4["Training Experiments"]
+n4["Training Experiments"] --> n5["Model Evaluation"]
+n5["Model Evaluation"] --> n6["Checkpoint Selection"]
+n6["Checkpoint Selection"] --> n7["Weight Export"]
+n7["Weight Export"] --> n8["Quantization"]
+n8["Quantization"] --> n9["Integer Inference"]
+n9["Integer Inference"] --> n10["FPGA Model Export"]
+class n1,n2,n3,n4,n5,n6,n7,n8,n9 host
+class n0,n10 end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
 ```
 
 The software pipeline uses Python, PyTorch and Jupyter Notebook.
@@ -629,38 +588,19 @@ Dataset provenance, licensing, class distribution and train/validation/test sepa
 
 The current software architecture is a custom CNN with four convolutional layers followed by one fully connected classifier.
 
-```text
-Input: 32 x 32 x 3
-          |
-Conv1: 3 -> 16
-ReLU
-MaxPool 2x2
-          |
-16 x 16 x 16
-          |
-Conv2: 16 -> 32
-ReLU
-MaxPool 2x2
-          |
-8 x 8 x 32
-          |
-Conv3: 32 -> 32
-ReLU
-MaxPool 2x2
-          |
-4 x 4 x 32
-          |
-Conv4: 32 -> 64
-ReLU
-MaxPool 2x2
-          |
-2 x 2 x 64
-          |
-Flatten: 256
-          |
-Fully Connected: 256 -> 4
-          |
-Class Scores
+```mermaid
+flowchart TD
+I["Input<br/>32 × 32 × 3"] --> C1["Conv1: 3 → 16<br/>ReLU · MaxPool 2×2"]
+C1 -->|"16 × 16 × 16"| C2["Conv2: 16 → 32<br/>ReLU · MaxPool 2×2"]
+C2 -->|"8 × 8 × 32"| C3["Conv3: 32 → 32<br/>ReLU · MaxPool 2×2"]
+C3 -->|"4 × 4 × 32"| C4["Conv4: 32 → 64<br/>ReLU · MaxPool 2×2"]
+C4 -->|"2 × 2 × 64"| F["Flatten: 256"] --> FCL["Fully Connected: 256 → 4"] --> S["Class Scores"]
+class C1,C2,C3,C4,F,FCL fpga
+class I,S end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
 ```
 
 The architecture is defined by the master JSON configuration.
@@ -694,9 +634,9 @@ The exported model manifest reports:
 
 The observed accuracy difference is:
 
-$$
+```math
 \Delta Accuracy = 0.025\text{ percentage points}
-$$
+```
 
 This indicates that the current quantization approach preserves the software classification performance closely.
 
@@ -716,22 +656,21 @@ The software results are the current baseline, not proof of FPGA equivalence.
 
 ## 6.1 Numerical pipeline
 
-```text
-PyTorch Floating-Point Model
-           |
-      Model Export
-           |
-    Weight Quantization
-           |
-    Bias Quantization
-           |
-   Integer Parameters
-           |
-    Fixed-Point Python
-           |
-   Numerical Verification
-           |
-    FPGA RTL Mapping
+```mermaid
+flowchart TD
+n0["PyTorch Floating-Point Model"] --> n1["Model Export"]
+n1["Model Export"] --> n2["Weight Quantization"]
+n2["Weight Quantization"] --> n3["Bias Quantization"]
+n3["Bias Quantization"] --> n4["Integer Parameters"]
+n4["Integer Parameters"] --> n5["Fixed-Point Python"]
+n5["Fixed-Point Python"] --> n6["Numerical Verification"]
+n6["Numerical Verification"] --> n7["FPGA RTL Mapping"]
+class n1,n2,n3,n4,n5,n6 host
+class n0,n7 end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
 ```
 
 The hardware and fixed-point reference must implement the same arithmetic contract.
@@ -761,31 +700,31 @@ The convolution weight layout is:
 
 This represents:
 
-```text
-Output Channel
-    |
-Height
-    |
-Width
-    |
-Input Channel
+```mermaid
+flowchart LR
+O["Output Channel"] --> H["Height"] --> W["Width"] --> I["Input Channel"]
+class O,H,W,I mem
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
 ```
 
 For a convolution layer:
 
-$$
+```math
 W \in
 \mathbb{Z}^{C_{out}\times K_h\times K_w\times C_{in}}
-$$
+```
 
 The fully connected layer uses a separate matrix representation.
 
 The classifier weights are stored as:
 
-$$
+```math
 W_{FC} \in
 \mathbb{Z}^{N_{out}\times N_{in}}
-$$
+```
 
 The current classifier has:
 
@@ -823,10 +762,10 @@ Current numerical configuration:
 
 The exported model specifies the rounding operation:
 
-$$
+```math
 q_{out} =
 (acc + 2^{f-1}) >> f
-$$
+```
 
 The RTL implementation must reproduce the software reference's exact signed rounding behavior.
 
@@ -850,9 +789,9 @@ RTL hardware computation.
 
 The main hardware acceptance condition is:
 
-$$
+```math
 Output_{FPGA} = Output_{Integer}
-$$
+```
 
 for the tested intermediate values and final class scores under the same arithmetic contract.
 
@@ -942,7 +881,7 @@ The final architecture must be selected using measured synthesis and implementat
 
 For each output channel, the convolution engine accumulates contributions from every input channel.
 
-$$
+```math
 O(y,x,o)=
 b_o+
 \sum_c
@@ -950,7 +889,7 @@ b_o+
 \sum_j
 X(yS+i-P,xS+j-P,c)
 W(o,i,j,c)
-$$
+```
 
 The implementation must preserve the configured tensor ordering.
 
@@ -962,21 +901,15 @@ PH5 requires intermediate feature-map storage.
 
 The initial architecture uses two logical feature-map buffers.
 
-```text
-             FEATURE MAP A
-                   |
-              CNN LAYER N
-                   |
-                   v
-             FEATURE MAP B
-                   |
-            Activation / Pooling
-                   |
-                   v
-              CNN LAYER N+1
-                   |
-                   v
-             FEATURE MAP A
+```mermaid
+flowchart TD
+A1[("Feature Map A")] --> L["CNN Layer N"] --> B[("Feature Map B")] --> P["Activation / Pooling"] --> N["CNN Layer N+1"] --> A2[("Feature Map A")]
+class L,P,N fpga
+class A1,B,A2 mem
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
 ```
 
 The buffers must support changing feature-map dimensions between layers.
@@ -1019,9 +952,9 @@ Initial supported activation:
 
 ReLU.
 
-$$
+```math
 ReLU(x)=\max(0,x)
-$$
+```
 
 ReLU can be implemented through sign detection and zero selection.
 
@@ -1035,7 +968,7 @@ Initial pooling operation:
 
 MaxPool 2 × 2 with stride 2.
 
-$$
+```math
 P(y,x)=
 \max
 \begin{pmatrix}
@@ -1044,7 +977,7 @@ X(2y,2x+1)\\
 X(2y+1,2x)\\
 X(2y+1,2x+1)
 \end{pmatrix}
-$$
+```
 
 The current model applies this pooling operation after every convolution layer.
 
@@ -1058,15 +991,15 @@ The classifier receives the flattened output of the final convolution layer.
 
 Current configuration:
 
-$$
+```math
 2\times2\times64=256
-$$
+```
 
 The classifier computes:
 
-$$
+```math
 y_o=b_o+\sum_{i=0}^{255}x_iW_{o,i}
-$$
+```
 
 for four output classes.
 
@@ -1076,10 +1009,10 @@ The classifier must support configurable input and output feature counts.
 
 The classification engine selects the largest class score.
 
-$$
+```math
 class_{predicted}=
-\operatorname{argmax}(y_0,y_1,y_2,y_3)
-$$
+\mathrm{argmax}(y_0,y_1,y_2,y_3)
+```
 
 The initial implementation returns a class index.
 
@@ -1093,6 +1026,593 @@ The host software maps that index to:
 | 3 | Horse |
 
 Returning the complete class-score vector is an optional diagnostic feature.
+
+
+
+## 7.11 Compute Integration Hierarchy
+
+This subsection elaborates how the existing compute blocks are connected. It does not replace the reusable sequential-MAC architecture defined above.
+
+The initial integration hierarchy is:
+
+```mermaid
+flowchart TD
+S["cnn_layer_scheduler"] --> E["cnn_conv_engine"]
+E --> FB[("cnn_feature_buffer<br/>input feature data")]
+E --> PM[("cnn_param_manager<br/>weight / bias data")]
+FB --> M["cnn_mac<br/>multiply · accumulate · bias<br/>rounding · saturation"]
+PM --> M
+M --> E2["cnn_conv_engine<br/>collect completed result"] --> W["Output feature write"]
+class S,E,M,E2,W fpga
+class FB,PM mem
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
+```
+
+The diagram represents logical ownership and data flow. It does not require every block to be physically instantiated as a direct child in the final RTL hierarchy. The implementation may use wrappers or adapters where required by the existing module interfaces.
+
+### 7.11.1 Responsibility boundaries
+
+| Module | Primary responsibility | Must not become responsible for |
+|---|---|---|
+| `cnn_layer_scheduler` | Select the active layer, load its generated configuration, start the selected layer operation, and advance the network after completion | Generating every individual convolution tap address or performing arithmetic |
+| `cnn_conv_engine` | Execute one configured convolution layer; generate output coordinates, kernel coordinates, channel iteration, and memory requests; coordinate the MAC and collect results | Owning the model parameter storage or duplicating the parameter ROM |
+| `cnn_feature_buffer` | Store feature-map values and provide requested input activation data; accept completed output activation writes | Deciding convolution order or performing multiplication |
+| `cnn_param_manager` | Translate layer-local weight/bias requests into the model's parameter-memory address space and return parameter data | Performing convolution arithmetic or deciding output coordinates |
+| `cnn_param_rom` | Store and return parameter-memory contents according to its memory interface | Interpreting CNN layer semantics |
+| `cnn_mac` | Perform the configured multiply-accumulate operation and produce the finalized numerical result | Generating feature-map addresses, weight addresses, or layer schedules |
+
+The scheduler owns **layer-level sequencing**. The convolution engine owns **within-layer sequencing**. The MAC owns **arithmetic state for one output element**. The memory managers own **storage and address translation**.
+
+This separation is important: a new layer should normally require a different configuration record, not a new copy of the convolution datapath.
+
+### 7.11.2 Layer-level control sequence
+
+For a convolution layer, the expected control sequence is:
+
+1. The scheduler selects the layer index and obtains its generated configuration.
+2. The scheduler selects the input and output feature-buffer regions assigned to the layer.
+3. The scheduler starts the convolution engine and provides the layer configuration and buffer selection.
+4. The convolution engine initializes its output-coordinate and kernel-iteration counters.
+5. The convolution engine obtains the bias and the required activation/weight operands for the current output element.
+6. The convolution engine presents the arithmetic operation to the MAC and observes its input acceptance.
+7. The MAC accumulates all products belonging to the current output element.
+8. When the final product for that output element has been accepted, the MAC finalizes the result according to the configured numerical contract.
+9. The convolution engine captures the completed result and writes it to the selected output feature-buffer region.
+10. The convolution engine advances to the next output element.
+11. After every output element has been written, the convolution engine asserts layer completion.
+12. The scheduler starts the configured post-processing stage, if required, and then advances to the next layer.
+
+The scheduler must not interpret a MAC result as completion of an entire layer. A MAC result represents one completed output element; layer completion occurs only after all required output elements have been generated and stored.
+
+### 7.11.3 Convolution-engine iteration order
+
+The initial sequential implementation uses one reusable MAC datapath. Therefore, the convolution engine must explicitly enumerate the work required for each output element.
+
+The logical loop order is:
+
+```text
+for output_y
+    for output_x
+        for output_channel
+            initialize one output accumulation
+            for kernel_y
+                for kernel_x
+                    for input_channel
+                        fetch activation
+                        fetch weight
+                        submit multiply-accumulate
+            finalize output element
+            write output element
+```
+
+The exact counter nesting may be changed during RTL optimization, provided the generated output values and tensor ordering remain identical to the software reference.
+
+The logical reduction for one output element is:
+
+```math
+A(y,x,o) =
+\sum_{k_y=0}^{K_h-1}
+\sum_{k_x=0}^{K_w-1}
+\sum_{c=0}^{C_{in}-1}
+X(yS+k_y-P_y,\ xS+k_x-P_x,\ c)
+W(o,k_y,k_x,c)
+```
+
+The bias is associated with the output channel:
+
+```math
+A_b(y,x,o)=A(y,x,o)+b_o
+```
+
+The output element is finalized only after all products for the current `(y, x, o)` have been accepted and accumulated.
+
+The implementation must not accidentally carry an accumulator value from one output channel or spatial position into the next output element.
+
+### 7.11.4 Input and weight address generation
+
+The initial activation layout is HWC. The convolution weight layout is OHWI, as defined in Section 6.
+
+For a feature map with dimensions `H × W × C`, the flattened HWC activation address is:
+
+```math
+addr_X(y,x,c) = (y \times W + x)\times C+c
+```
+
+For convolution weights with dimensions `C_out × K_h × K_w × C_in`, the flattened OHWI weight address is:
+
+```math
+addr_W(o,k_y,k_x,c) =
+(((o \times K_h+k_y)\times K_w+k_x)\times C_{in})+c
+```
+
+These equations describe layer-local tensor indexing. They do not define the global parameter-ROM address.
+
+The parameter manager is responsible for translating the layer-local weight index into the correct global parameter address. The convolution engine must not duplicate the global layer-base calculation already owned by `cnn_param_manager`.
+
+The generated layer configuration and exported model manifest must agree on tensor ordering, layer parameter counts, and parameter base ranges.
+
+### 7.11.5 Padding and boundary handling
+
+For a convolution coordinate that falls outside the valid input feature-map dimensions, the activation value is logically zero.
+
+The convolution engine must detect the boundary condition before issuing a feature-buffer read.
+
+For a padded coordinate:
+
+- Do not issue an invalid feature-memory address.
+- Supply a zero activation operand to the MAC operation.
+- Continue to request the corresponding weight if the selected arithmetic schedule requires the product to be represented as a zero contribution.
+- Preserve the configured kernel iteration count and output-coordinate progression.
+
+The implementation may optimize away multiplication by zero only if it preserves the MAC's accumulation and completion semantics.
+
+### 7.11.6 Bias ownership and application point
+
+Bias is applied exactly once per output element.
+
+The bias is selected using the active layer and current output-channel index. It is not re-added for every kernel tap or input channel.
+
+The initial MAC numerical behavior is:
+
+- One accumulation sequence per output element.
+- Bias applied once to that output element.
+- Round-to-nearest behavior according to the bit-accurate software reference.
+- Saturation at the configured output boundary.
+- No intermediate rounding after each product unless the software reference explicitly specifies it.
+
+The exact internal placement of bias addition—at accumulation initialization or during finalization—must be consistent with the selected `cnn_mac` implementation and its testbench. Regardless of implementation, the externally observable arithmetic must match the fixed-point reference.
+
+The convolution engine must clearly delimit the first and final contribution of each output element so that the MAC can initialize and finalize its arithmetic state correctly.
+
+### 7.11.7 Synchronous memory response coordination
+
+The feature buffer and parameter memory are synchronous storage resources. A read request and its corresponding data response are separate events.
+
+The convolution engine must therefore distinguish:
+
+1. Request generation.
+2. Request acceptance, where the interface provides an acceptance signal.
+3. Read-response arrival.
+4. Operand capture.
+5. MAC input presentation.
+6. MAC input acceptance.
+
+The engine must not assume that feature data and parameter data become valid in the same cycle merely because their requests were issued together.
+
+When activation and weight requests are issued concurrently, the engine must track their responses independently. It may submit the MAC operation only when both required operands are available and associated with the same logical tap.
+
+If the selected memory interfaces have different response latencies, the engine must retain the earlier response while waiting for the later one. If either interface can stall, the engine must preserve the request and response state until the transaction is completed.
+
+The implementation must document the actual latency and handshake behavior of each connected module. A fixed one-cycle assumption is valid only when the corresponding RTL interface and implementation guarantee it.
+
+### 7.11.8 MAC transaction boundaries
+
+The MAC processes a sequence of operand transactions belonging to one output element.
+
+Conceptually, each accepted transaction contains:
+
+| Information | Meaning |
+|---|---|
+| Activation operand | Input feature-map value |
+| Weight operand | Current kernel weight |
+| First-contribution indication | Starts a new output-element accumulation |
+| Final-contribution indication | Marks the final product for the current output element |
+| Bias information | Bias associated with the current output channel, applied once according to the MAC contract |
+
+The actual signal names and widths must follow the verified `cnn_mac.sv` interface. This table defines the transaction meaning, not a replacement port declaration.
+
+The convolution engine must obey the MAC's input acceptance behavior. If the MAC is not ready, the engine must hold the current operands and associated control information stable until the transaction is accepted.
+
+The engine must not advance its kernel/channel counters merely because it presented an operand. It advances only after the MAC has accepted that operand.
+
+After the final contribution is accepted, the engine waits for the completed result. It must capture that result before starting or submitting the next output element unless the MAC interface explicitly supports multiple in-flight output contexts.
+
+The initial architecture assumes one active output-element accumulation context.
+
+### 7.11.9 Output feature-map write
+
+After receiving a finalized MAC result, the convolution engine determines the destination address for the current output coordinate and output channel.
+
+For HWC output storage:
+
+```math
+addr_Y(y,x,o)=(y \times W_{out}+x)\times C_{out}+o
+```
+
+The output write must use the post-arithmetic value produced by the MAC. If activation or pooling is implemented as a separate stage, the convolution engine writes the convolution result to the appropriate intermediate region and allows the post-processing stage to produce the next feature map.
+
+A write is complete only when the feature-buffer interface accepts it. The engine must not increment its output coordinate or declare layer completion before the write has been accepted.
+
+The output write path must preserve signedness and the configured activation data width.
+
+### 7.11.10 Backpressure and transaction stability
+
+All connected modules must have a defined method for handling unavailable data or downstream backpressure.
+
+At minimum:
+
+- A pending read request must not be silently discarded.
+- A returned operand must not be overwritten before it is consumed.
+- MAC operands and control metadata must remain stable while the MAC cannot accept them.
+- A completed MAC result must remain available until the convolution engine captures it.
+- An output feature write must remain pending until the feature buffer accepts it.
+- The scheduler must not start another layer while the current layer still has outstanding memory or arithmetic transactions.
+
+Where the existing interfaces do not expose `ready`, the module contract must document how request acceptance and response completion are represented. Do not add signal names to RTL documentation as if they already exist when the source interface has not yet been updated.
+
+### 7.11.11 Error and completion behavior
+
+The integration must distinguish normal completion from invalid configuration and memory-address errors.
+
+The following conditions must be detectable:
+
+- Invalid layer index.
+- Unsupported layer type.
+- Invalid or inconsistent dimensions.
+- Weight address outside the active layer's parameter range.
+- Bias address outside the active layer's bias range.
+- Feature-buffer read or write address outside the allocated region.
+- Invalid output dimensions.
+- A memory or compute transaction that cannot complete according to the documented interface contract.
+
+On an error, the active operation must stop advancing its logical coordinates. The design must expose an error status to the scheduler or top-level control rather than reporting successful layer completion.
+
+A normal layer-complete indication is asserted only after all output elements have been finalized and all output writes have been accepted.
+
+### 7.11.12 Initial integration state sequence
+
+The following is a conceptual sequence for the first sequential convolution implementation. It is not a requirement to use these exact FSM state names.
+
+```mermaid
+flowchart TD
+IDLE(["IDLE"]) --> A["LOAD_LAYER_CONFIG"] --> B["INITIALIZE_OUTPUT_COORDINATE"] --> C["REQUEST_BIAS"] --> D["WAIT_BIAS"] --> E["INITIALIZE_KERNEL_ITERATION"] --> F{"CHECK_PADDING"}
+F -->|"padded coordinate"| Z["SUPPLY_ZERO_ACTIVATION"]
+F -->|"valid coordinate"| RA["REQUEST_ACTIVATION"] --> WA["WAIT_ACTIVATION"]
+Z --> RW["REQUEST_WEIGHT"]
+WA --> RW
+RW --> WW["WAIT_WEIGHT"] --> SM["SUBMIT_MAC_OPERAND"] --> MA["WAIT_MAC_ACCEPT"] --> T{"more taps?"}
+T -->|yes| F
+T -->|no| MR["WAIT_MAC_RESULT"] --> CR["CAPTURE_MAC_RESULT"] --> WO["WRITE_OUTPUT"] --> OA["WAIT_OUTPUT_ACCEPT"] --> AO["ADVANCE_OUTPUT"] --> M{"more outputs?"}
+M -->|yes| NX["INITIALIZE NEXT_OUTPUT"]
+M -->|no| LD["LAYER_DONE"] --> RS(["RETURN_TO_SCHEDULER"])
+NX --> C
+class A,B,C,D,E,Z,RA,WA,RW,WW,SM,MA,MR,CR,WO,OA,AO,NX,LD fpga
+class F,T,M mem
+class IDLE,RS end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
+```
+
+The actual implementation may overlap independent memory requests or simplify states after the interface contracts are verified. Correct transaction association and numerical behavior take priority over minimizing the number of FSM states.
+
+---
+
+## 7.12 Module Integration Contracts
+
+This section records the expected behavioral contracts between the principal modules. It is intentionally interface-oriented without prematurely freezing exact port names, widths, or package members.
+
+### 7.12.1 `cnn_layer_scheduler` to `cnn_conv_engine`
+
+The scheduler provides the active layer context and a start event. The context must contain, directly or through a stable configuration index:
+
+- Layer index and layer type.
+- Input height and width.
+- Input channel count.
+- Output height and width.
+- Output channel count.
+- Kernel height and width.
+- Stride and padding.
+- Input and output feature-buffer selection or base address.
+- Weight and bias layer identity.
+- Arithmetic and post-processing configuration required by the selected operation.
+
+The convolution engine returns:
+
+- Busy or active status.
+- Layer completion.
+- Error status and, where supported, an error code.
+
+The scheduler must keep the layer context stable for the duration of the operation unless the interface explicitly supports configuration handshaking.
+
+The scheduler must not modify the active layer index while the convolution engine is still processing that layer.
+
+### 7.12.2 `cnn_conv_engine` to `cnn_feature_buffer`
+
+The convolution engine requests activation values using an HWC layer-local address or a clearly documented buffer-relative address.
+
+The feature buffer is responsible for mapping the selected logical buffer and address to its physical storage.
+
+The interface contract must define:
+
+- Read request semantics.
+- Read-response validity.
+- Read data width and signedness.
+- Read latency.
+- Write request semantics.
+- Write acceptance behavior.
+- Buffer selection or base-address behavior.
+- Address range and out-of-range behavior.
+
+The feature buffer must not reinterpret the activation tensor layout. HWC ordering is the agreed initial layout.
+
+### 7.12.3 `cnn_conv_engine` to `cnn_param_manager`
+
+The convolution engine supplies the active layer identity, parameter kind (weight or bias), and layer-local parameter index.
+
+The parameter manager translates this request into the global parameter address space and returns the corresponding parameter value.
+
+The contract must define:
+
+- Layer selection.
+- Weight-versus-bias selection.
+- Layer-local address width.
+- Parameter data width and signedness.
+- Read request and response semantics.
+- Response-valid behavior.
+- Invalid-address indication.
+- Whether the manager can accept a new request while a previous response is pending.
+
+The convolution engine must not calculate global weight or bias base addresses independently if that mapping is already implemented by `cnn_param_manager`.
+
+### 7.12.4 `cnn_param_manager` to `cnn_param_rom`
+
+The parameter manager owns the address translation and range validation. The parameter ROM owns the stored parameter contents and synchronous read behavior.
+
+The manager must ensure that a valid global address is presented to the ROM. The ROM returns data according to its documented synchronous read latency.
+
+The integration must preserve the distinction between a valid parameter value of zero and an invalid parameter request. Validity must be represented by the interface status, not inferred from the returned data value.
+
+### 7.12.5 `cnn_conv_engine` to `cnn_mac`
+
+The convolution engine provides the activation and weight operands in the order required by the MAC and identifies the start and end of each output-element accumulation.
+
+The MAC owns the arithmetic behavior:
+
+1. Signed multiplication.
+2. Accumulation across all contributions for one output element.
+3. Bias application exactly once.
+4. Final rounding according to the fixed-point reference.
+5. Saturation at the specified output boundary.
+6. Result-valid indication.
+
+The convolution engine owns the order in which products are generated. The MAC must not need to know the image coordinates, kernel coordinates, layer name, or global parameter addresses.
+
+The initial design remains a single sequential MAC datapath. Any future multi-lane implementation must preserve this module-level arithmetic contract or define a separately verified replacement contract.
+
+### 7.12.6 Post-processing boundary
+
+The convolution engine produces convolution results. ReLU and pooling remain logically separate operations, consistent with the system architecture in Sections 3 and 7.
+
+The post-processing path must apply operations in the order specified by the active layer configuration:
+
+```mermaid
+flowchart TD
+n0["Convolution result"] --> n1["Configured activation"]
+n1["Configured activation"] --> n2["Configured pooling"]
+n2["Configured pooling"] --> n3["Output feature-map storage"]
+class n1,n2 fpga
+class n0,n3 end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
+```
+
+If an implementation temporarily combines one of these functions into another RTL module for resource or timing reasons, the logical operation order and independent verification requirements remain unchanged.
+
+The scheduler must know whether post-processing is executed inside the layer engine or by a separate module, so that it does not skip or apply an operation twice.
+
+---
+
+## 7.13 Output-Element Lifecycle
+
+The unit of work for the initial convolution engine is one output element identified by:
+
+`(output_y, output_x, output_channel)`
+
+Each output element has a complete lifecycle:
+
+1. Select its output coordinate and channel.
+2. Select the bias associated with its output channel.
+3. Initialize a fresh MAC accumulation context.
+4. Enumerate every kernel position and input channel.
+5. Obtain the activation and weight for each contribution.
+6. Submit each contribution exactly once.
+7. Wait for the MAC to finalize the output.
+8. Capture the finalized result.
+9. Write the result to the correct output address.
+10. Confirm write acceptance.
+11. Advance to the next output element.
+
+The lifecycle must be atomic from the scheduler's perspective: the scheduler sees the layer as active until every output element has completed its write.
+
+This definition is also the basis for unit-level and layer-level testbench coverage.
+
+---
+
+## 7.14 Addressing and Tensor-Order Invariants
+
+The following invariants must hold across the software exporter, parameter manager, convolution engine, feature buffer, and verification reference:
+
+| Data | Initial ordering | Addressing owner |
+|---|---|---|
+| Input image | HWC, row-major | Input controller / input memory |
+| Intermediate feature map | HWC | Feature-buffer address interface |
+| Convolution weights | OHWI | Parameter exporter and parameter manager |
+| Convolution biases | One bias per output channel | Parameter exporter and parameter manager |
+| Fully connected weights | Output-feature-major matrix | Classifier parameter access path |
+| Class scores | Output-class order | Classifier / output interface |
+
+The address equations in Section 7.11 are layer-local tensor equations. Global parameter offsets remain the responsibility of the parameter manager.
+
+Every address-generation test must include the first, an interior, and the final legal element of each relevant tensor. Tests must also include one address immediately outside the legal range.
+
+A change to tensor ordering is an architectural change and must update the software exporter, parameter manifest, memory initialization, RTL addressing, and golden-vector tests together.
+
+---
+
+## 7.15 Numerical Ownership Across the Compute Path
+
+The arithmetic contract is shared by the software integer reference and the RTL, but each hardware module has a limited responsibility.
+
+| Operation | Owner |
+|---|---|
+| Activation/weight signed interpretation | Operand interface and MAC |
+| Product width and signed product | MAC |
+| Accumulator update | MAC |
+| Bias selection and addressing | Convolution engine / parameter manager |
+| Bias application exactly once | MAC arithmetic contract |
+| Final rounding | MAC |
+| Final saturation | MAC |
+| ReLU | Activation stage |
+| Max pooling | Pooling stage |
+| Output address generation | Convolution engine / feature-buffer interface |
+
+The exact bit widths and fractional-bit conversions must come from the generated configuration and exported numerical manifest. A module must not independently assume a scale that conflicts with the reference model.
+
+The design must document the width at every boundary:
+
+- Feature-buffer read data.
+- Parameter-manager read data.
+- MAC activation operand.
+- MAC weight operand.
+- Product.
+- Accumulator.
+- Bias operand.
+- MAC finalized result.
+- Activation output.
+- Pooling output.
+- Feature-buffer write data.
+
+Signed extension, truncation, rounding, and saturation must be explicit. Implicit width conversion must not be relied upon for numerical correctness.
+
+---
+
+## 7.16 Sequential MAC Scheduling and Future Parallelism
+
+The first integration target is one sequential MAC datapath shared across all output elements and all configured convolution layers.
+
+For one output element, the number of multiply-accumulate contributions is:
+
+```math
+N_{MAC,element}=K_h \times K_w \times C_{in}
+```
+
+For a complete convolution layer:
+
+```math
+N_{MAC,layer}=H_{out}\times W_{out}\times C_{out}\times K_h\times K_w\times C_{in}
+```
+
+These equations describe the number of arithmetic contributions. They do not directly equal the number of clock cycles because memory latency, request acceptance, result finalization, and output writes add control overhead.
+
+The initial implementation should prioritize:
+
+- Correct operand ordering.
+- Correct accumulator boundaries.
+- Correct bias application.
+- Correct numerical output.
+- Correct memory transaction handling.
+- Reproducible layer completion.
+
+Controlled parallelism is a later optimization. It may introduce multiple MAC lanes, parallel operand reads, or pipelined output processing only after the single-MAC implementation has passed its unit and layer-level verification.
+
+Any parallel version must be compared against the sequential baseline for numerical equivalence, resource utilization, timing, and measured inference latency.
+
+---
+
+## 7.17 Verification Boundaries for the Integrated Compute Path
+
+Verification must follow the same responsibility boundaries as the RTL.
+
+| Verification target | Required evidence |
+|---|---|
+| `cnn_mac` | Signed multiplication, accumulation, first/final contribution, bias once, rounding, saturation, backpressure, result validity |
+| `cnn_param_manager` | Layer-local to global address translation, weight/bias selection, range checking, synchronous response behavior |
+| `cnn_feature_buffer` | HWC addressing, read latency, write acceptance, buffer selection, boundary behavior |
+| `cnn_conv_engine` | Coordinate iteration, OHWI weight selection, HWC activation selection, padding, response alignment, MAC sequencing, output writes |
+| `cnn_layer_scheduler` | Configuration selection, start/completion behavior, layer transitions, error propagation |
+| Integrated convolution layer | Every output element compared against the fixed-point software reference |
+| Multilayer network | Intermediate feature maps and final class scores compared against the reference |
+
+The integrated convolution test must not rely only on the final class prediction. It must inspect intermediate output values so that address, arithmetic, and control errors can be localized.
+
+The testbench must include nontrivial values for activation and weight data. All-zero test vectors alone cannot prove correct address ordering or multiplication.
+
+---
+
+## 7.18 Implementation Order and Integration Gates
+
+The implementation sequence is deliberately incremental:
+
+1. Freeze and verify the existing `cnn_mac` interface and arithmetic contract.
+2. Freeze and verify the existing `cnn_param_manager` interface and address semantics.
+3. Define and verify the `cnn_feature_buffer` read/write contract, including synchronous read latency.
+4. Implement `cnn_conv_engine` against those verified contracts.
+5. Verify the convolution engine with controlled memory responses and a self-checking testbench.
+6. Integrate the convolution engine with the actual feature buffer and parameter manager.
+7. Integrate the layer scheduler and generated layer configuration.
+8. Add the activation and pooling path.
+9. Add the fully connected classifier and argmax path.
+10. Run layer-level and network-level comparisons against the fixed-point software reference.
+
+An integration gate is passed only when the module's interface, behavior, and test evidence are documented. A module compiling successfully is not sufficient evidence of functional correctness.
+
+Exact port names, parameter names, package type names, and widths must be taken from the current repository RTL and generated configuration. This architecture document defines the intended behavior and boundaries; it does not claim that an unverified draft interface already exists in the repository.
+
+---
+
+## 7.19 Architectural Decisions and Non-Goals
+
+The following decisions are retained for the initial PH5 implementation:
+
+- The compute architecture is reusable across configured layers.
+- The initial MAC implementation is sequential and resource-shared.
+- The convolution engine controls the order of output coordinates and reduction contributions.
+- The feature buffer owns activation storage and HWC access.
+- The parameter manager owns layer-local to global parameter-address translation.
+- The parameter ROM owns parameter contents and synchronous read behavior.
+- The MAC owns multiply-accumulate arithmetic, one-time bias application, final rounding, and saturation.
+- Activation and pooling remain logically separate post-processing operations.
+- The scheduler owns layer-level sequencing and does not perform per-tap address generation.
+- The JSON configuration remains the single source of truth.
+
+The following are not required for the first verified implementation:
+
+- Multiple parallel MAC lanes.
+- A systolic array.
+- Runtime weight loading over UART.
+- Overlapped execution of multiple CNN layers.
+- Multiple in-flight output-element accumulations.
+- A fully pipelined convolution datapath.
+
+These may be explored later, but they must not be assumed by the first sequential implementation.
+
 
 ---
 
@@ -1114,17 +1634,17 @@ Output memory stores the final class scores and inference status.
 
 The current input image contains:
 
-$$
+```math
 32\times32\times3=3072
-$$
+```
 
 elements.
 
 At 8 bits per pixel:
 
-$$
+```math
 3072\text{ bytes}
-$$
+```
 
 Input data uses HWC ordering.
 
@@ -1203,17 +1723,14 @@ The initial transport configuration is:
 
 The packet protocol contains:
 
-```text
-+---------+-------------+----------+
-| Sync    | Packet Type | Sequence |
-+---------+-------------+----------+
-| Payload Length                  |
-+---------------------------------+
-| Payload                         |
-+---------------------------------+
-| Checksum                        |
-+---------------------------------+
-```
+| Order | Field |
+|:---:|---|
+| 1 | Sync |
+| 2 | Packet Type |
+| 3 | Sequence |
+| 4 | Payload Length |
+| 5 | Payload |
+| 6 | Checksum |
 
 Initial packet types:
 
@@ -1241,28 +1758,24 @@ The communication architecture must not assume that image transfer automatically
 
 ## 9.4 Host workflow
 
-```text
-Python
-  |
-Load RGB Image
-  |
-Preprocess and Resize
-  |
-Serialize Input
-  |
-UART Transfer
-  |
-FPGA Input Memory
-  |
-Inference Request
-  |
-FPGA CNN Execution
-  |
-Classification Result
-  |
-Python Reconstruction
-  |
-Compare Against Reference
+```mermaid
+flowchart TD
+n0["Python"] --> n1["Load RGB Image"]
+n1["Load RGB Image"] --> n2["Preprocess and Resize"]
+n2["Preprocess and Resize"] --> n3["Serialize Input"]
+n3["Serialize Input"] --> n4["UART Transfer"]
+n4["UART Transfer"] --> n5["FPGA Input Memory"]
+n5["FPGA Input Memory"] --> n6["Inference Request"]
+n6["Inference Request"] --> n7["FPGA CNN Execution"]
+n7["FPGA CNN Execution"] --> n8["Classification Result"]
+n8["Classification Result"] --> n9["Python Reconstruction"]
+n9["Python Reconstruction"] --> n10["Compare Against Reference"]
+class n1,n2,n3,n4,n5,n6,n7,n8,n9 host
+class n0,n10 end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
 ```
 
 Python must not execute the CNN inference on behalf of the FPGA.
@@ -1564,28 +2077,24 @@ Each layer must be independently verifiable.
 
 The expected verification sequence is:
 
-```text
-Input Image
-    |
-Conv1 Reference
-    |
-Conv1 RTL Comparison
-    |
-Conv2 Reference
-    |
-Conv2 RTL Comparison
-    |
-Conv3 Reference
-    |
-Conv3 RTL Comparison
-    |
-Conv4 Reference
-    |
-Conv4 RTL Comparison
-    |
-Classifier Comparison
-    |
-Final Prediction Comparison
+```mermaid
+flowchart TD
+n0["Input Image"] --> n1["Conv1 Reference"]
+n1["Conv1 Reference"] --> n2["Conv1 RTL Comparison"]
+n2["Conv1 RTL Comparison"] --> n3["Conv2 Reference"]
+n3["Conv2 Reference"] --> n4["Conv2 RTL Comparison"]
+n4["Conv2 RTL Comparison"] --> n5["Conv3 Reference"]
+n5["Conv3 Reference"] --> n6["Conv3 RTL Comparison"]
+n6["Conv3 RTL Comparison"] --> n7["Conv4 Reference"]
+n7["Conv4 Reference"] --> n8["Conv4 RTL Comparison"]
+n8["Conv4 RTL Comparison"] --> n9["Classifier Comparison"]
+n9["Classifier Comparison"] --> n10["Final Prediction Comparison"]
+class n1,n2,n3,n4,n5,n6,n7,n8,n9 fpga
+class n0,n10 end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
 ```
 
 This allows errors to be localized to a particular layer.

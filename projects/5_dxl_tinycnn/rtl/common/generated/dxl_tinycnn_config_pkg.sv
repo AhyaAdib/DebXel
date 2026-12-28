@@ -51,4 +51,17 @@ package dxl_tinycnn_config_pkg;
   localparam int unsigned CNN_LAYER_BIAS_CNT [0:CNN_LAYER_COUNT-1] = '{16, 16, 32, 32, 64, 64, 4};
   localparam string CNN_LAYER_NAMES [0:CNN_LAYER_COUNT-1] = '{"conv1", "conv2", "conv3", "conv4", "conv5", "conv6", "classifier"};
 
+  function automatic cnn_layer_cfg_t get_layer_cfg(input int unsigned idx);
+    case (idx)
+      0: return CNN_LAYERS[0];
+      1: return CNN_LAYERS[1];
+      2: return CNN_LAYERS[2];
+      3: return CNN_LAYERS[3];
+      4: return CNN_LAYERS[4];
+      5: return CNN_LAYERS[5];
+      6: return CNN_LAYERS[6];
+      default: return '0;
+    endcase
+  endfunction
+
 endpackage

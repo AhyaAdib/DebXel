@@ -481,6 +481,10 @@ def build_layer_package(
             f"[0:CNN_LAYER_COUNT-1] = '{{{', '.join(map(str, values))}}};"
         )
 
+    case_arms = "\n".join(
+        f"      {i}: return CNN_LAYERS[{i}];" for i in range(len(layers))
+    )
+
     return "\n".join([
         "// AUTO-GENERATED FILE. DO NOT EDIT.",
         "// Source: config/dxl_tinycnn.json",
@@ -510,10 +514,16 @@ def build_layer_package(
         array_param("string", "CNN_LAYER_NAMES",
                     (json.dumps(x["name"]) for x in layers)),
         "",
+        "  function automatic cnn_layer_cfg_t get_layer_cfg(input int unsigned idx);",
+        "    case (idx)",
+        case_arms,
+        "      default: return '0;",
+        "    endcase",
+        "  endfunction",
+        "",
         "endpackage",
         "",
     ])
-
 
 # ---------------------------------------------------------------- Output and CLI
 
