@@ -3,7 +3,7 @@
     {
       "name": "conv1",
       "type": "conv2d",
-      "in_channels": 1,
+      "in_channels": 3,
       "out_channels": 2,
       "kernel_h": 3,
       "kernel_w": 3,

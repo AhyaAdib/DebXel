@@ -3,80 +3,80 @@
     "experiment": "exp_01_baseline",
     "variant": "baseline",
     "lr": 0.001,
-    "params": 2388,
-    "macs": 112640,
-    "best_epoch": 18,
-    "best_val_acc": 0.6025,
-    "seconds": 20.3
+    "params": 33860,
+    "macs": 2507776,
+    "best_epoch": 20,
+    "best_val_acc": 0.7355,
+    "seconds": 25.9
   },
   {
     "experiment": "exp_02_channels",
     "variant": "ch 2-4",
     "lr": 0.001,
-    "params": 1124,
-    "macs": 37888,
-    "best_epoch": 19,
-    "best_val_acc": 0.5545,
-    "seconds": 18.8
+    "params": 1160,
+    "macs": 74752,
+    "best_epoch": 18,
+    "best_val_acc": 0.5805,
+    "seconds": 26.2
   },
   {
     "experiment": "exp_02_channels",
     "variant": "ch 8-16",
     "lr": 0.001,
-    "params": 5348,
-    "macs": 372736,
+    "params": 5492,
+    "macs": 520192,
     "best_epoch": 14,
-    "best_val_acc": 0.6305,
-    "seconds": 19.0
+    "best_val_acc": 0.679,
+    "seconds": 19.9
   },
   {
     "experiment": "exp_03_depth",
     "variant": "1 conv",
     "lr": 0.001,
-    "params": 4140,
-    "macs": 40960,
+    "params": 4212,
+    "macs": 114688,
     "best_epoch": 15,
-    "best_val_acc": 0.534,
+    "best_val_acc": 0.57,
     "seconds": 16.2
   },
   {
     "experiment": "exp_03_depth",
     "variant": "3 conv",
     "lr": 0.001,
-    "params": 2532,
-    "macs": 185344,
+    "params": 2604,
+    "macs": 259072,
     "best_epoch": 20,
-    "best_val_acc": 0.58,
-    "seconds": 20.8
+    "best_val_acc": 0.65,
+    "seconds": 21.7
   },
   {
     "experiment": "exp_04_kernel",
     "variant": "5x5",
     "lr": 0.001,
-    "params": 2964,
-    "macs": 309248,
+    "params": 3164,
+    "macs": 514048,
     "best_epoch": 17,
-    "best_val_acc": 0.6205,
-    "seconds": 18.3
+    "best_val_acc": 0.6365,
+    "seconds": 20.3
   },
   {
     "experiment": "exp_05_lr",
     "variant": "lr 3e-4",
     "lr": 0.0003,
-    "params": 2388,
-    "macs": 112640,
+    "params": 33860,
+    "macs": 2507776,
     "best_epoch": 20,
-    "best_val_acc": 0.5545,
-    "seconds": 18.4
+    "best_val_acc": 0.6615,
+    "seconds": 26.4
   },
   {
     "experiment": "exp_05_lr",
     "variant": "lr 3e-3",
     "lr": 0.003,
-    "params": 2388,
-    "macs": 112640,
-    "best_epoch": 15,
-    "best_val_acc": 0.6075,
-    "seconds": 17.1
+    "params": 33860,
+    "macs": 2507776,
+    "best_epoch": 10,
+    "best_val_acc": 0.7205,
+    "seconds": 24.4
   }
 ]
