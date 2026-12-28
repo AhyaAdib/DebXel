@@ -121,7 +121,7 @@ module cnn_param_manager
         end
     end
 
-    // Output mux
+    // Output mux (explicit signed width cast to PARAM_BITS)
     always_comb begin
         param_data  = '0;
         param_valid = 1'b0;
@@ -129,10 +129,10 @@ module cnn_param_manager
 
         if (pending_req_valid) begin
             if (pending_is_bias) begin
-                param_data  = $signed(bias_data);
+                param_data  = PARAM_BITS'($signed(bias_data));
                 param_valid = bias_valid;
             end else begin
-                param_data  = $signed(weight_data);
+                param_data  = PARAM_BITS'($signed(weight_data));
                 param_valid = weight_valid;
             end
         end
