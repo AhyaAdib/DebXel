@@ -85,9 +85,15 @@ module tb_cnn_mac;
         input logic   use_bias,
         input integer bias
     );
+        int guard;
+        guard = 0;
         @(negedge clk);
-        while (!in_ready)
+        while (!in_ready && (guard < 50)) begin
             @(negedge clk);
+            guard++;
+        end
+        if (!in_ready)
+            $fatal(1, "MAC input handshake timeout (in_ready stuck low)");
 
         activation_in = ACT_BITS'(activation);
         weight_in     = WEIGHT_BITS'(weight);
@@ -109,7 +115,7 @@ module tb_cnn_mac;
         integer timeout_count;
         timeout_count = 0;
 
-        while (!out_valid && timeout_count < 20) begin
+        while (!out_valid && (timeout_count < 20)) begin
             @(posedge clk);
             #1;
             timeout_count++;
@@ -129,6 +135,9 @@ module tb_cnn_mac;
         check({name, " accumulator"},      out_accumulator === ACC_BITS'(expected_acc));
         check({name, " requantized output"}, out_result      === ACT_BITS'(expected_output));
         check({name, " overflow"},         out_overflow    === expected_overflow);
+        // Ensure the accepted beat clears before the next transaction.
+        @(posedge clk);
+        #1;
     endtask
 
     integer i;
@@ -145,7 +154,7 @@ module tb_cnn_mac;
         out_ready     = 1'b1;
 
         $display("\n================================");
-        $display("CNN MAC UNIT TEST (MAC-01..MAC-12, FRAC_BITS=%0d)", FRAC_BITS);
+        $display("CNN MAC UNIT TEST (MAC-01..MAC-16, FRAC_BITS=%0d)", FRAC_BITS);
         $display("================================");
 
         // MAC-01: Reset
@@ -161,7 +170,11 @@ module tb_cnn_mac;
         send_tap(-2, 64, 1'b1, 1'b1, 1'b0, 0);
         check_result("MAC-03 Negative multiplication", -128, -1, 1'b0);
 
-        // MAC-04: Multiple taps (2*3 + 4*5 = 26 -> rounds to 0 at FRAC=7)
+        // MAC-13: Zero multiplication
+        send_tap(0, 127, 1'b1, 1'b1, 1'b0, 0);
+        check_result("MAC-13 Zero multiplication", 0, 0, 1'b0);
+
+        // MAC-04: Multiple taps (2*3 + 4*5 = 26 -> 0 at FRAC=7)
         send_tap(2, 3, 1'b1, 1'b0, 1'b0, 0);
         send_tap(4, 5, 1'b0, 1'b1, 1'b0, 0);
         check_result("MAC-04 Multiple taps", 26, 0, 1'b0);
@@ -171,6 +184,10 @@ module tb_cnn_mac;
         send_tap(4, 5, 1'b0, 1'b1, 1'b1, 100);
         check_result("MAC-05 Bias once only", 126, 1, 1'b0);
 
+        // MAC-14: Single-tap with bias
+        send_tap(128, 64, 1'b1, 1'b1, 1'b1, 128);
+        check_result("MAC-14 Single-tap bias", 8320, 65, 1'b0);
+
         // MAC-06: Positive rounding tie away from zero
         send_tap(1, 64, 1'b1, 1'b1, 1'b0, 0);
         check_result("MAC-06 Positive rounding tie", 64, 1, 1'b0);
@@ -179,7 +196,7 @@ module tb_cnn_mac;
         send_tap(-1, 64, 1'b1, 1'b1, 1'b0, 0);
         check_result("MAC-07 Negative rounding tie", -64, -1, 1'b0);
 
-        // MAC-08: Quantization overflow without accumulator overflow
+        // MAC-08: Quantization overflow without accumulator overflow (2 * 32767 * 127 = 8322818)
         send_tap(32767, 127, 1'b1, 1'b0, 1'b0, 0);
         send_tap(32767, 127, 1'b0, 1'b1, 1'b0, 0);
         check_result("MAC-08 Quantization-only saturation", 8322818, 32767, 1'b1);
@@ -194,7 +211,12 @@ module tb_cnn_mac;
             send_tap(-32768, 127, (i == 0), (i == 1023), 1'b0, 0);
         check_result("MAC-10 Negative accumulator overflow", -32'sh80000000, -16'sh8000, 1'b1);
 
-        // MAC-11: Output backpressure
+        // MAC-15: Reset mid-accumulation discards unfinished transaction
+        send_tap(32767, 127, 1'b1, 1'b0, 1'b0, 0);
+        reset_dut();
+        check("MAC-15 Reset mid-accum clears out_valid", !out_valid);
+
+        // MAC-11: Output backpressure (multi-cycle hold)
         @(negedge clk);
         out_ready = 1'b0;
         send_tap(10, 10, 1'b1, 1'b1, 1'b0, 0);
@@ -202,6 +224,11 @@ module tb_cnn_mac;
         check("MAC-11 Output valid under backpressure",  out_valid);
         check("MAC-11 Output remains stable",            out_accumulator == 100);
         check("MAC-11 Input blocked under backpressure", !in_ready);
+        repeat (3) begin
+            @(posedge clk);
+            #1;
+            check("MAC-11 Hold across stall cycle", out_valid && (out_accumulator == 100));
+        end
 
         @(negedge clk);
         out_ready = 1'b1;
@@ -209,7 +236,7 @@ module tb_cnn_mac;
         #1;
         check("MAC-11 Output accepted after backpressure", !out_valid);
 
-        // MAC-12: New transaction after completion (accumulator resets cleanly)
+        // MAC-12: New transaction after completion
         send_tap(2, 64, 1'b1, 1'b1, 1'b0, 0);
         check_result("MAC-12 New transaction after completion", 128, 1, 1'b0);
 

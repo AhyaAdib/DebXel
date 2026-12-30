@@ -72,7 +72,7 @@ module cnn_conv_engine
     cnn_layer_cfg_t            cfg_now;
     logic [LAYER_IDX_BITS-1:0] active_layer;
     int unsigned               in_h, in_w, in_ch;
-    int unsigned               out_h, out_w, out_ch;
+    int unsigned               conv_out_h, conv_out_w, out_ch;
     int unsigned               kernel_h, kernel_w, stride, padding;
     int unsigned               activation_type;
     int unsigned               total_taps;
@@ -127,7 +127,7 @@ module cnn_conv_engine
 
         weight_local_address   = (((output_ch * kernel_h + kernel_y) * kernel_w + kernel_x) * in_ch) + input_ch;
         input_feature_address  = ((current_input_y * in_w) + current_input_x) * in_ch + input_ch;
-        output_feature_address = ((output_y * out_w) + output_x) * out_ch + output_ch;
+        output_feature_address = ((output_y * conv_out_w) + output_x) * out_ch + output_ch;
     end
 
     // MAC control & instantiation
@@ -213,8 +213,8 @@ module cnn_conv_engine
             in_h            <= 0;
             in_w            <= 0;
             in_ch           <= 0;
-            out_h           <= 0;
-            out_w           <= 0;
+            conv_out_h      <= 0;
+            conv_out_w      <= 0;
             out_ch          <= 0;
             kernel_h        <= 0;
             kernel_w        <= 0;
@@ -281,8 +281,10 @@ module cnn_conv_engine
                     in_h            <= cfg_now.in_h;
                     in_w            <= cfg_now.in_w;
                     in_ch           <= cfg_now.in_ch;
-                    out_h           <= cfg_now.conv_h;
-                    out_w           <= cfg_now.conv_w;
+                    // Explicitly capture pre-pool convolution map dimensions;
+                    // pooled post-layer dimensions (cfg_now.out_h/out_w) belong to WP07.
+                    conv_out_h      <= cfg_now.conv_h;
+                    conv_out_w      <= cfg_now.conv_w;
                     out_ch          <= cfg_now.out_ch;
                     kernel_h        <= cfg_now.kernel_h;
                     kernel_w        <= cfg_now.kernel_w;
@@ -420,12 +422,12 @@ module cnn_conv_engine
                         state     <= ST_BIAS_REQUEST;
                     end else begin
                         output_ch <= 0;
-                        if (output_x + 1 < out_w) begin
+                        if (output_x + 1 < conv_out_w) begin
                             output_x <= output_x + 1;
                             state    <= ST_BIAS_REQUEST;
                         end else begin
                             output_x <= 0;
-                            if (output_y + 1 < out_h) begin
+                            if (output_y + 1 < conv_out_h) begin
                                 output_y <= output_y + 1;
                                 state    <= ST_BIAS_REQUEST;
                             end else begin
