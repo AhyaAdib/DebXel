@@ -27,12 +27,14 @@ module cnn_conv_engine
     output logic [FEATURE_ADDR_BITS-1:0] feature_rd_addr,
     input  logic signed [ACT_BITS-1:0]   feature_rd_data,
     input  logic                         feature_rd_valid,
+    input  logic                         feature_rd_error,
 
     // Output feature-map memory
     output logic                         feature_wr_en,
     input  logic                         feature_wr_ready,
     output logic [FEATURE_ADDR_BITS-1:0] feature_wr_addr,
     output logic signed [ACT_BITS-1:0]   feature_wr_data,
+    input  logic                         feature_wr_error,
 
     // Parameter manager interface
     output logic [LAYER_IDX_BITS-1:0]    param_layer_idx,
@@ -45,7 +47,6 @@ module cnn_conv_engine
 );
 
     localparam int unsigned CONV2D_TYPE = 1;
-    localparam int unsigned RELU_TYPE   = 1;
     localparam int unsigned EFFECTIVE_LAYER_COUNT =
         (CNN_LAYER_COUNT > 0) ? CNN_LAYER_COUNT : `CNN_NUM_LAYERS;
 
@@ -182,7 +183,7 @@ module cnn_conv_engine
         endcase
     end
 
-    // Feature-map read/write & ReLU activation
+    // Feature-map read/write (raw MAC output; activation owned by cnn_activation)
     always_comb begin
         feature_rd_en   = 1'b0;
         feature_rd_addr = '0;
@@ -198,7 +199,7 @@ module cnn_conv_engine
         if (state == ST_OUTPUT_WRITE) begin
             feature_wr_en   = 1'b1;
             feature_wr_addr = FEATURE_ADDR_BITS'(output_feature_address);
-            feature_wr_data = ((activation_type == RELU_TYPE) && (mac_result < 0)) ? '0 : mac_result;
+            feature_wr_data = mac_result;
         end
     end
 
@@ -256,7 +257,7 @@ module cnn_conv_engine
                     feat_req_sent   <= 1'b0;
 
                     if (start) begin
-                        cfg_cand        = get_layer_cfg(int'(layer_idx));
+                        cfg_cand       = get_layer_cfg(int'(layer_idx));
                         layer_overflow <= 1'b0;
 
                         if ((int'(layer_idx) >= int'(EFFECTIVE_LAYER_COUNT)) ||
@@ -281,8 +282,6 @@ module cnn_conv_engine
                     in_h            <= cfg_now.in_h;
                     in_w            <= cfg_now.in_w;
                     in_ch           <= cfg_now.in_ch;
-                    // Explicitly capture pre-pool convolution map dimensions;
-                    // pooled post-layer dimensions (cfg_now.out_h/out_w) belong to WP07.
                     conv_out_h      <= cfg_now.conv_h;
                     conv_out_w      <= cfg_now.conv_w;
                     out_ch          <= cfg_now.out_ch;
@@ -291,9 +290,7 @@ module cnn_conv_engine
                     stride          <= cfg_now.stride;
                     padding         <= cfg_now.padding;
                     activation_type <= cfg_now.activation;
-                    total_taps      <= cfg_now.kernel_h *
-                                       cfg_now.kernel_w *
-                                       cfg_now.in_ch;
+                    total_taps      <= cfg_now.kernel_h * cfg_now.kernel_w * cfg_now.in_ch;
                     use_bias        <= cfg_now.use_bias[0];
 
                     output_y        <= 0;
@@ -303,8 +300,11 @@ module cnn_conv_engine
                     kernel_x        <= 0;
                     input_ch        <= 0;
                     tap_count       <= 0;
+                    weight_captured <= 1'b0;
+                    feat_captured   <= 1'b0;
                     param_req_sent  <= 1'b0;
                     feat_req_sent   <= 1'b0;
+                    layer_overflow  <= 1'b0;
                     state           <= ST_BIAS_REQUEST;
                 end
 
@@ -340,10 +340,13 @@ module cnn_conv_engine
                 end
 
                 ST_TAP_WAIT: begin
-                    if (param_error) begin
-                        param_req_sent <= 1'b0;
-                        feat_req_sent  <= 1'b0;
-                        state          <= ST_ERROR;
+                    if (param_error || feature_rd_error) begin
+                        weight_captured <= 1'b0;
+                        feat_captured   <= 1'b0;
+                        param_req_sent  <= 1'b0;
+                        feat_req_sent   <= 1'b0;
+                        mac_input_valid <= 1'b0;
+                        state           <= ST_ERROR;
                     end else begin
                         next_weight_cap = weight_captured;
                         next_feat_cap   = feat_captured;
@@ -406,7 +409,9 @@ module cnn_conv_engine
                 end
 
                 ST_OUTPUT_WRITE: begin
-                    if (feature_wr_ready) begin
+                    if (feature_wr_error) begin
+                        state <= ST_ERROR;
+                    end else if (feature_wr_ready) begin
                         state <= ST_ADVANCE;
                     end
                 end
@@ -446,7 +451,10 @@ module cnn_conv_engine
                 ST_ERROR: begin
                     busy            <= 1'b0;
                     layer_error     <= 1'b1;
+                    layer_overflow  <= 1'b0;
                     mac_input_valid <= 1'b0;
+                    weight_captured <= 1'b0;
+                    feat_captured   <= 1'b0;
                     param_req_sent  <= 1'b0;
                     feat_req_sent   <= 1'b0;
                     state           <= ST_IDLE;

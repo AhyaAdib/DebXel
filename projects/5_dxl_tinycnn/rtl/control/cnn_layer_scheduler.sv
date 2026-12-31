@@ -12,6 +12,8 @@ module cnn_layer_scheduler
 
     // Sequence request
     input  logic                      start,
+    input  logic                      resume_after_pool,
+    input  logic                      pooled_bank,
     input  logic [LAYER_IDX_BITS-1:0] start_layer_idx,
 
     // Convolution engine status
@@ -30,10 +32,12 @@ module cnn_layer_scheduler
     output logic                      busy,
     output logic                      sequence_done,
     output logic                      boundary_wait,
+    output logic                      classifier_ready,
     output logic                      layer_error
 );
 
-    localparam int unsigned CONV2D_TYPE = 1;
+    localparam int unsigned CONV2D_TYPE  = 1;
+    localparam int unsigned POOL_MAXPOOL = 1;
 
     typedef enum logic [1:0] {
         ST_IDLE,
@@ -52,6 +56,7 @@ module cnn_layer_scheduler
 
     logic next_layer_exists;
     logic next_layer_is_conv;
+    logic current_needs_pool;
     logic next_layer_compatible;
 
     always_comb begin
@@ -64,9 +69,12 @@ module cnn_layer_scheduler
             next_cfg = get_layer_cfg(current_layer + 1);
 
         next_layer_is_conv = next_layer_exists && (next_cfg.layer_type == CONV2D_TYPE);
+        current_needs_pool = (current_cfg.pool_type == POOL_MAXPOOL);
 
-        // Do not chain across unpooled dimension boundaries; WP07 owns pooling.
+        // Direct conv-to-conv continuation requires no pooling on the current layer
+        // and matching pre-pool convolution output vs. next-layer input geometry.
         next_layer_compatible =
+            !current_needs_pool &&
             next_layer_is_conv &&
             (current_cfg.conv_h == next_cfg.in_h) &&
             (current_cfg.conv_w == next_cfg.in_w) &&
@@ -77,20 +85,22 @@ module cnn_layer_scheduler
 
     always_ff @(posedge clk) begin
         if (rst) begin
-            state         <= ST_IDLE;
-            current_layer <= 0;
-            src_bank      <= 1'b0;
-            dst_bank      <= 1'b1;
-            conv_start    <= 1'b0;
-            busy          <= 1'b0;
-            sequence_done <= 1'b0;
-            boundary_wait <= 1'b0;
-            layer_error   <= 1'b0;
+            state            <= ST_IDLE;
+            current_layer    <= 0;
+            src_bank         <= 1'b0;
+            dst_bank         <= 1'b1;
+            conv_start       <= 1'b0;
+            busy             <= 1'b0;
+            sequence_done    <= 1'b0;
+            boundary_wait    <= 1'b0;
+            classifier_ready <= 1'b0;
+            layer_error      <= 1'b0;
         end else begin
             // Single-cycle control/status pulses
-            conv_start    <= 1'b0;
-            sequence_done <= 1'b0;
-            layer_error   <= 1'b0;
+            conv_start       <= 1'b0;
+            sequence_done    <= 1'b0;
+            classifier_ready <= 1'b0;
+            layer_error      <= 1'b0;
 
             unique case (state)
                 ST_IDLE: begin
@@ -105,11 +115,16 @@ module cnn_layer_scheduler
                             state <= ST_ERROR;
                         end else begin
                             current_layer <= int'(start_layer_idx);
-                            // Initial preloaded input resides in Bank A.
-                            src_bank      <= 1'b0;
-                            dst_bank      <= 1'b1;
-                            busy          <= 1'b1;
-                            state         <= ST_LAUNCH;
+                            if (resume_after_pool) begin
+                                src_bank <= pooled_bank;
+                                dst_bank <= ~pooled_bank;
+                            end else begin
+                                // Initial preloaded input resides in Bank A.
+                                src_bank <= 1'b0;
+                                dst_bank <= 1'b1;
+                            end
+                            busy  <= 1'b1;
+                            state <= ST_LAUNCH;
                         end
                     end
                 end
@@ -123,7 +138,13 @@ module cnn_layer_scheduler
                     if (conv_error) begin
                         state <= ST_ERROR;
                     end else if (conv_done) begin
-                        if (!next_layer_exists) begin
+                        if (current_needs_pool) begin
+                            // Covers conv2->conv3, conv4->conv5, and conv6->classifier.
+                            // Controller owns pooling and completion/handoff after pool_done.
+                            boundary_wait <= 1'b1;
+                            busy          <= 1'b0;
+                            state         <= ST_IDLE;
+                        end else if (!next_layer_exists) begin
                             boundary_wait <= 1'b0;
                             sequence_done <= 1'b1;
                             busy          <= 1'b0;
@@ -134,16 +155,16 @@ module cnn_layer_scheduler
                             dst_bank      <= src_bank;
                             current_layer <= current_layer + 1;
                             state         <= ST_LAUNCH;
-                        end else if (next_layer_is_conv) begin
-                            // True Conv2D -> Conv2D pooling/geometry boundary (e.g., conv2->conv3, conv4->conv5)
-                            boundary_wait <= 1'b1;
-                            sequence_done <= 1'b1;
-                            busy          <= 1'b0;
-                            state         <= ST_IDLE;
+                        end else if (!next_layer_is_conv) begin
+                            // Direct unpooled handoff to non-conv layer (classifier)
+                            boundary_wait    <= 1'b0;
+                            classifier_ready <= 1'b1;
+                            sequence_done    <= 1'b1;
+                            busy             <= 1'b0;
+                            state            <= ST_IDLE;
                         end else begin
-                            // Final Conv2D stage before non-conv layer (e.g., conv6 -> classifier)
-                            boundary_wait <= 1'b0;
-                            sequence_done <= 1'b1;
+                            // Geometry mismatch on unpooled conv-to-conv edge
+                            boundary_wait <= 1'b1;
                             busy          <= 1'b0;
                             state         <= ST_IDLE;
                         end
@@ -151,11 +172,12 @@ module cnn_layer_scheduler
                 end
 
                 ST_ERROR: begin
-                    busy          <= 1'b0;
-                    boundary_wait <= 1'b0;
-                    layer_error   <= 1'b1;
-                    sequence_done <= 1'b1;
-                    state         <= ST_IDLE;
+                    busy             <= 1'b0;
+                    boundary_wait    <= 1'b0;
+                    classifier_ready <= 1'b0;
+                    layer_error      <= 1'b1;
+                    sequence_done    <= 1'b1;
+                    state            <= ST_IDLE;
                 end
 
                 default: begin
