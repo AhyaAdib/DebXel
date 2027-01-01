@@ -2131,6 +2131,24 @@ Acceptance criteria:
 
 Deliverables: RTL, unit testbenches, classifier golden comparison, controller integration regression and WP07 merge report.
 
+
+#### Additional Notes:
+
+##### Controller Write-Address Alignment (`cnn_multilayer_controller.sv`)
+- **Change:** Added a 1-deep activation write-address pipeline (`act_addr_pipe` and `act_addr_valid`) in `rtl/control/cnn_multilayer_controller.sv`, capturing `engine_wr_addr` on the `engine_wr_en && engine_wr_ready` handshake and gating `buffer_wr_addr` during `CTRL_CONV_ACTIVE`.
+- **Rationale:** Combinational muxing of `buffer_wr_addr = engine_wr_addr` on `act_out_valid` allowed `layer=0` `bank_b` writes to alias to address `0` during early channel transitions, leaving `bank_b` entries as `X` and triggering `CONV_X` downstream.
+- **Invariant:** `input_load_en` (preload into `bank_a` / bank `0`) and `CTRL_POOL_WAIT` (`pool_dst_bank` / `pool_wr_addr`) retain priority muxing; `act_addr_valid` clears on reset or accepted activation writes.
+
+##### Golden Integration Verification (`INT-TB01..20`, Vivado XSim)
+- **4-image regression (`imgs=4, repeat=0` + `INT17`):** Exact logits and argmax match across all 4 images (`INT14_IMG0..3`, `INT15_IMG0..3`), single `sequence_done` pulse (`INT16`), error-free completion (`INT20`), and busy preload blocking (`INT17`).
+- **Repeat & reset recovery (`imgs=1, repeat=1`):** Deterministic repeat inference (`INT18`, `109714, 35089, -65948, -102324`) and clean mid-run reset recovery (`INT19`), `PASS=10 FAIL=0`, `ovf_seen=0`.
+- **Watchdog budget note:** Combined `imgs=4, repeat=1` runs accumulate ~`30.01M` cycles per full inference; set the testbench wall watchdog (`#12000000000` in the cleaned `tb_cnn_classifier.sv`) above the cumulative multi-run horizon.
+
+##### Non-Blocking Tooling Notes
+- **`[Wavedata 42-489]` on `golden_images` (196,608 bits):** Remove `golden_images` from saved `.wcfg` wave configs rather than increasing `display_limit`.
+- **Debug hygiene:** Temporary `$stop` traps (`WR_X`, `MAC_IN_X`, `MAC_X`) and verbose `[L0_B_WR]` / `[POOL_*]` / `[CLS_DBG]` probes are removed from the sign-off testbench.
+
+
 ## WP08: Packet, Input and Output System Integration
 
 **Objective:** Connect the completed accelerator to Python/Jupyter through the UART packet interface. No CNN arithmetic changes.

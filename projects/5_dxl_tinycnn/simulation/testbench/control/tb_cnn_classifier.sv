@@ -21,8 +21,8 @@ module tb_cnn_classifier;
     localparam int unsigned TOTAL_IMG_WORDS   = NUM_TEST_IMAGES * IMG_PIXELS;
     localparam int unsigned TOTAL_LOGIT_WORDS = NUM_TEST_IMAGES * NUM_CLASSES;
 
-    localparam bit          RUN_ALL_IMAGES    = 1'b0;
-    localparam bit          RUN_REPEAT_TEST   = 1'b0;
+    localparam bit          RUN_ALL_IMAGES  = 1'b1;
+    localparam bit          RUN_REPEAT_TEST = 1'b1;
     localparam int          MAX_RUN_CYCLES    = 100000000;
     localparam int          HEARTBEAT_CYCLES  = 5000000;
 
@@ -76,14 +76,6 @@ module tb_cnn_classifier;
     int err_pulses = 0;
     int ovf_seen = 0;
     int cls_rdy_pulses = 0;
-    int wr_x_logs = 0;
-    int buf_x_logs = 0;
-    int pool_wr0_logs = 0;
-    int pool_wr_cnt = 0;
-    int l0_b_wr_cnt = 0;
-    int l0_b_first_addr = -1;
-    int l0_b_last_addr = -1;
-    bit l0_b_audit_printed = 0;
     bit past_reset = 0;
 
     cnn_multilayer_controller #(
@@ -120,122 +112,6 @@ module tb_cnn_classifier;
 
     always #5 clk = ~clk;
 
-    // Layer-0 bank_b write audit (first 3 writes with engine coords + first/last addr + summary)
-    always @(posedge clk) begin
-        if (rst || start) begin
-            l0_b_wr_cnt        = 0;
-            l0_b_first_addr    = -1;
-            l0_b_last_addr     = -1;
-            l0_b_audit_printed = 0;
-        end else begin
-            if (dut.buffer_wr_en && dut.buffer_wr_ready &&
-                (dut.buffer_wr_bank == 1'b1) && (active_layer_idx == 0)) begin
-                if (l0_b_wr_cnt < 3) begin
-                    $display("[L0_B_WR] t=%0t st=%0d y=%0d x=%0d c=%0d buf_addr=%0d eng_addr=%0d data=%h",
-                             $time, dut.u_conv_engine.state,
-                             dut.u_conv_engine.output_y, dut.u_conv_engine.output_x, dut.u_conv_engine.output_ch,
-                             dut.buffer_wr_addr, dut.engine_wr_addr, dut.buffer_wr_data);
-                end
-                if (l0_b_wr_cnt == 0)
-                    l0_b_first_addr = int'(dut.buffer_wr_addr);
-                l0_b_last_addr = int'(dut.buffer_wr_addr);
-                l0_b_wr_cnt++;
-            end
-
-            if (!l0_b_audit_printed && (active_layer_idx != 0) && (l0_b_wr_cnt > 0 || dut.conv_done)) begin
-                l0_b_audit_printed = 1;
-                $display("[L0_B_AUDIT] t=%0t cnt=%0d first=%0d last=%0d b0=%h b1=%h b2=%h",
-                         $time, l0_b_wr_cnt, l0_b_first_addr, l0_b_last_addr,
-                         dut.u_feature_buffer.bank_b[0],
-                         dut.u_feature_buffer.bank_b[1],
-                         dut.u_feature_buffer.bank_b[2]);
-            end
-        end
-    end
-
-    // Debug probe: count and log pooling writes into u_feature_buffer and completion handoff
-    always @(posedge clk) begin
-        if (rst || dut.pool_start) begin
-            pool_wr_cnt = 0;
-        end else begin
-            if (dut.ctrl_state == dut.CTRL_POOL_WAIT && dut.buffer_wr_en) begin
-                if (pool_wr_cnt < 8)
-                    $display("[POOL_BUF_WR] t=%0t bank=%0b addr=%0d data=%h",
-                             $time, dut.buffer_wr_bank, dut.buffer_wr_addr, dut.buffer_wr_data);
-                pool_wr_cnt++;
-            end
-            if (dut.pool_done) begin
-                $display("[POOL_DONE] t=%0t wr_cnt=%0d pooled_bank_reg=%0b sched_src=%0b sched_dst=%0b",
-                         $time, pool_wr_cnt, dut.pooled_bank_reg,
-                         dut.scheduler_src_bank, dut.scheduler_dst_bank);
-            end
-        end
-    end
-
-    // Trap first X entering cnn_feature_buffer write port
-    always @(posedge clk) begin
-        if (!rst && dut.buffer_wr_en && (^dut.buffer_wr_data === 1'bx) && (wr_x_logs < 8)) begin
-            wr_x_logs++;
-            $display("[WR_X] t=%0t layer=%0d state=%0d bank=%0b addr=%0d load=%b pool_wr=%b act_v=%b act_d=%h eng_d=%h",
-                     $time, active_layer_idx, dut.ctrl_state, dut.buffer_wr_bank,
-                     dut.buffer_wr_addr, dut.input_load_en, dut.pool_wr_en,
-                     dut.act_out_valid, dut.act_out_data, dut.engine_wr_data);
-            if (wr_x_logs == 1)
-                $stop;
-        end
-    end
-
-    // Trace pooling writes at addr=0 and bank-gating signals
-    always @(posedge clk) begin
-        if (!rst && dut.pool_wr_en && (dut.pool_wr_addr == 0) && (pool_wr0_logs < 8)) begin
-            pool_wr0_logs++;
-            $display("[POOL_WR0] t=%0t layer=%0d state=%0d wr_bank=%0b wr_ready=%0b buf_wr_en=%0b buf_err=%0b pool_err=%0b data=%h",
-                     $time, active_layer_idx, dut.ctrl_state, dut.buffer_wr_bank,
-                     dut.pool_wr_ready, dut.buffer_wr_en, dut.buffer_wr_error,
-                     dut.pool_error, dut.pool_wr_data);
-        end
-    end
-
-    // One-shot bank-contents diagnostic on first X read from feature buffer
-    always @(posedge clk) begin
-        if (!rst && dut.u_classifier.feature_rd_valid &&
-            (^dut.u_classifier.feature_rd_data === 1'bx) && (buf_x_logs < 4)) begin
-            buf_x_logs++;
-            $display("[BUF_X] t=%0t bank=%0b addr=%0d a0=%h b0=%h pool_bank=%0b dst_bank=%0b",
-                     $time, dut.feature_rd_bank, dut.u_classifier.feature_rd_addr,
-                     dut.u_feature_buffer.bank_a[0], dut.u_feature_buffer.bank_b[0],
-                     dut.pooled_bank_reg, dut.scheduler_dst_bank);
-        end
-    end
-
-    // Trap first X entering classifier MAC inputs
-    always @(posedge clk) begin
-        if (!rst && dut.u_classifier.mac_in_valid &&
-            ((^dut.u_classifier.feat_data_reg === 1'bx) ||
-             (^dut.u_classifier.weight_data_reg === 1'bx) ||
-             (dut.u_classifier.mac_in_last && (^dut.u_classifier.bias_reg === 1'bx)))) begin
-            $display("[MAC_IN_X] t=%0t cls=%0d feat=%0d act=%h wt=%h bias=%h",
-                     $time, dut.u_classifier.class_idx, dut.u_classifier.feat_idx,
-                     dut.u_classifier.feat_data_reg, dut.u_classifier.weight_data_reg,
-                     dut.u_classifier.bias_reg);
-            $stop;
-        end
-    end
-
-    // Trap first X exiting classifier MAC accumulator
-    always @(posedge clk) begin
-        if (!rst && dut.u_classifier.mac_out_valid &&
-            (^dut.u_classifier.mac_out_accumulator === 1'bx)) begin
-            $display("[MAC_X] t=%0t cls=%0d feat=%0d bias=%0d act=%0d wt=%0d mac_acc=%h",
-                     $time, dut.u_classifier.class_idx, dut.u_classifier.feat_idx,
-                     $signed(dut.u_classifier.bias_reg),
-                     $signed(dut.u_classifier.feat_data_reg),
-                     $signed(dut.u_classifier.weight_data_reg),
-                     dut.u_classifier.mac_out_accumulator);
-            $stop;
-        end
-    end
-
     always @(posedge clk) begin
         if (rst) begin
             latched_scores_valid <= 1'b0;
@@ -254,16 +130,6 @@ module tb_cnn_classifier;
             latched_argmax_valid <= argmax_valid;
             latched_argmax_done  <= argmax_done;
             latch_count          <= latch_count + 1;
-
-            $display("[CLS_DBG] t=%0t acc=%0d mac_acc=%0d sreg=%0d,%0d,%0d,%0d port=%0d,%0d,%0d,%0d sv=%b av=%b ad=%b",
-                     $time,
-                     $signed(dut.u_classifier.acc_reg),
-                     $signed(dut.u_classifier.mac_out_accumulator),
-                     $signed(dut.u_classifier.scores_reg[0]), $signed(dut.u_classifier.scores_reg[1]),
-                     $signed(dut.u_classifier.scores_reg[2]), $signed(dut.u_classifier.scores_reg[3]),
-                     $signed(class_scores[0]), $signed(class_scores[1]),
-                     $signed(class_scores[2]), $signed(class_scores[3]),
-                     scores_valid, argmax_valid, argmax_done);
         end
     end
 
@@ -506,8 +372,8 @@ module tb_cnn_classifier;
         end
 
         $display("\n======================================");
-        $display("INT-TB SUMMARY: PASS=%0d FAIL=%0d (ovf_seen=%0d cls_rdy_pulses=%0d latches=%0d l0_b_cnt=%0d)",
-                 pass_count, fail_count, ovf_seen, cls_rdy_pulses, latch_count, l0_b_wr_cnt);
+        $display("INT-TB SUMMARY: PASS=%0d FAIL=%0d (ovf_seen=%0d cls_rdy_pulses=%0d latches=%0d)",
+                 pass_count, fail_count, ovf_seen, cls_rdy_pulses, latch_count);
         $display("======================================");
 
         if (fail_count != 0)
@@ -517,7 +383,7 @@ module tb_cnn_classifier;
     end
 
     initial begin
-        #6000000000;
+        #12000000000;
         $fatal(1, "INT-TB INTEGRATION TEST TIMEOUT");
     end
 

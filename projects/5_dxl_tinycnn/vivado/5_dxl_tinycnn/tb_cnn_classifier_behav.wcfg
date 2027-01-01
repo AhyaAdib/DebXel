@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config>
+   <wave_state>
+   </wave_state>
+   <db_ref_list>
+      <db_ref path="tb_cnn_classifier_behav.wdb" id="1">
+         <top_modules>
+            <top_module name="dxl_tinycnn_config_pkg" />
+            <top_module name="glbl" />
+            <top_module name="tb_cnn_classifier" />
+         </top_modules>
+      </db_ref>
+   </db_ref_list>
+   <zoom_setting>
+      <ZoomStartTime time="0.000000000 ms"></ZoomStartTime>
+      <ZoomEndTime time="757.326820001 ms"></ZoomEndTime>
+      <Cursor1Time time="1,705.032704000 ms"></Cursor1Time>
+   </zoom_setting>
+   <column_width_setting>
+      <NameColumnWidth column_width="180"></NameColumnWidth>
+      <ValueColumnWidth column_width="120"></ValueColumnWidth>
+   </column_width_setting>
+   <WVObjectSize size="63" />
+   <wvobject fp_name="/tb_cnn_classifier/clk" type="logic">
+      <obj_property name="ElementShortName">clk</obj_property>
+      <obj_property name="ObjectShortName">clk</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/rst" type="logic">
+      <obj_property name="ElementShortName">rst</obj_property>
+      <obj_property name="ObjectShortName">rst</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/start" type="logic">
+      <obj_property name="ElementShortName">start</obj_property>
+      <obj_property name="ObjectShortName">start</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/start_layer_idx" type="array">
+      <obj_property name="ElementShortName">start_layer_idx[2:0]</obj_property>
+      <obj_property name="ObjectShortName">start_layer_idx[2:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/busy" type="logic">
+      <obj_property name="ElementShortName">busy</obj_property>
+      <obj_property name="ObjectShortName">busy</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/sequence_done" type="logic">
+      <obj_property name="ElementShortName">sequence_done</obj_property>
+      <obj_property name="ObjectShortName">sequence_done</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/boundary_wait" type="logic">
+      <obj_property name="ElementShortName">boundary_wait</obj_property>
+      <obj_property name="ObjectShortName">boundary_wait</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/classifier_ready" type="logic">
+      <obj_property name="ElementShortName">classifier_ready</obj_property>
+      <obj_property name="ObjectShortName">classifier_ready</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/layer_error" type="logic">
+      <obj_property name="ElementShortName">layer_error</obj_property>
+      <obj_property name="ObjectShortName">layer_error</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/mem_error" type="logic">
+      <obj_property name="ElementShortName">mem_error</obj_property>
+      <obj_property name="ObjectShortName">mem_error</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/layer_overflow" type="logic">
+      <obj_property name="ElementShortName">layer_overflow</obj_property>
+      <obj_property name="ObjectShortName">layer_overflow</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/active_layer_idx" type="array">
+      <obj_property name="ElementShortName">active_layer_idx[2:0]</obj_property>
+      <obj_property name="ObjectShortName">active_layer_idx[2:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/class_scores" type="array">
+      <obj_property name="ElementShortName">class_scores[0:3][31:0]</obj_property>
+      <obj_property name="ObjectShortName">class_scores[0:3][31:0]</obj_property>
+      <obj_property name="isExpanded"></obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/scores_valid" type="logic">
+      <obj_property name="ElementShortName">scores_valid</obj_property>
+      <obj_property name="ObjectShortName">scores_valid</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/predicted_class" type="array">
+      <obj_property name="ElementShortName">predicted_class[1:0]</obj_property>
+      <obj_property name="ObjectShortName">predicted_class[1:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/argmax_valid" type="logic">
+      <obj_property name="ElementShortName">argmax_valid</obj_property>
+      <obj_property name="ObjectShortName">argmax_valid</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/argmax_done" type="logic">
+      <obj_property name="ElementShortName">argmax_done</obj_property>
+      <obj_property name="ObjectShortName">argmax_done</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/input_load_en" type="logic">
+      <obj_property name="ElementShortName">input_load_en</obj_property>
+      <obj_property name="ObjectShortName">input_load_en</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/input_load_addr" type="array">
+      <obj_property name="ElementShortName">input_load_addr[15:0]</obj_property>
+      <obj_property name="ObjectShortName">input_load_addr[15:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/input_load_data" type="array">
+      <obj_property name="ElementShortName">input_load_data[15:0]</obj_property>
+      <obj_property name="ObjectShortName">input_load_data[15:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/input_load_ready" type="logic">
+      <obj_property name="ElementShortName">input_load_ready</obj_property>
+      <obj_property name="ObjectShortName">input_load_ready</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/golden_logits" type="array">
+      <obj_property name="ElementShortName">golden_logits[0:15][31:0]</obj_property>
+      <obj_property name="ObjectShortName">golden_logits[0:15][31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/latched_scores" type="array">
+      <obj_property name="ElementShortName">latched_scores[0:3][31:0]</obj_property>
+      <obj_property name="ObjectShortName">latched_scores[0:3][31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/latched_pred" type="array">
+      <obj_property name="ElementShortName">latched_pred[1:0]</obj_property>
+      <obj_property name="ObjectShortName">latched_pred[1:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/latched_scores_valid" type="logic">
+      <obj_property name="ElementShortName">latched_scores_valid</obj_property>
+      <obj_property name="ObjectShortName">latched_scores_valid</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/latched_argmax_valid" type="logic">
+      <obj_property name="ElementShortName">latched_argmax_valid</obj_property>
+      <obj_property name="ObjectShortName">latched_argmax_valid</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/latched_argmax_done" type="logic">
+      <obj_property name="ElementShortName">latched_argmax_done</obj_property>
+      <obj_property name="ObjectShortName">latched_argmax_done</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/latch_count" type="array">
+      <obj_property name="ElementShortName">latch_count[31:0]</obj_property>
+      <obj_property name="ObjectShortName">latch_count[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/img0_scores_run1" type="array">
+      <obj_property name="ElementShortName">img0_scores_run1[0:3][31:0]</obj_property>
+      <obj_property name="ObjectShortName">img0_scores_run1[0:3][31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/img0_pred_run1" type="array">
+      <obj_property name="ElementShortName">img0_pred_run1[1:0]</obj_property>
+      <obj_property name="ObjectShortName">img0_pred_run1[1:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/pass_count" type="array">
+      <obj_property name="ElementShortName">pass_count[31:0]</obj_property>
+      <obj_property name="ObjectShortName">pass_count[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/fail_count" type="array">
+      <obj_property name="ElementShortName">fail_count[31:0]</obj_property>
+      <obj_property name="ObjectShortName">fail_count[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/done_pulses" type="array">
+      <obj_property name="ElementShortName">done_pulses[31:0]</obj_property>
+      <obj_property name="ObjectShortName">done_pulses[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/err_pulses" type="array">
+      <obj_property name="ElementShortName">err_pulses[31:0]</obj_property>
+      <obj_property name="ObjectShortName">err_pulses[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/ovf_seen" type="array">
+      <obj_property name="ElementShortName">ovf_seen[31:0]</obj_property>
+      <obj_property name="ObjectShortName">ovf_seen[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/cls_rdy_pulses" type="array">
+      <obj_property name="ElementShortName">cls_rdy_pulses[31:0]</obj_property>
+      <obj_property name="ObjectShortName">cls_rdy_pulses[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/wr_x_logs" type="array">
+      <obj_property name="ElementShortName">wr_x_logs[31:0]</obj_property>
+      <obj_property name="ObjectShortName">wr_x_logs[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/buf_x_logs" type="array">
+      <obj_property name="ElementShortName">buf_x_logs[31:0]</obj_property>
+      <obj_property name="ObjectShortName">buf_x_logs[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/pool_wr0_logs" type="array">
+      <obj_property name="ElementShortName">pool_wr0_logs[31:0]</obj_property>
+      <obj_property name="ObjectShortName">pool_wr0_logs[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/pool_wr_cnt" type="array">
+      <obj_property name="ElementShortName">pool_wr_cnt[31:0]</obj_property>
+      <obj_property name="ObjectShortName">pool_wr_cnt[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/l0_b_wr_cnt" type="array">
+      <obj_property name="ElementShortName">l0_b_wr_cnt[31:0]</obj_property>
+      <obj_property name="ObjectShortName">l0_b_wr_cnt[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/l0_b_first_addr" type="array">
+      <obj_property name="ElementShortName">l0_b_first_addr[31:0]</obj_property>
+      <obj_property name="ObjectShortName">l0_b_first_addr[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/l0_b_last_addr" type="array">
+      <obj_property name="ElementShortName">l0_b_last_addr[31:0]</obj_property>
+      <obj_property name="ObjectShortName">l0_b_last_addr[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/l0_b_audit_printed" type="logic">
+      <obj_property name="ElementShortName">l0_b_audit_printed</obj_property>
+      <obj_property name="ObjectShortName">l0_b_audit_printed</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/past_reset" type="logic">
+      <obj_property name="ElementShortName">past_reset</obj_property>
+      <obj_property name="ObjectShortName">past_reset</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/ACT_BITS" type="array">
+      <obj_property name="ElementShortName">ACT_BITS[31:0]</obj_property>
+      <obj_property name="ObjectShortName">ACT_BITS[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/ACC_BITS" type="array">
+      <obj_property name="ElementShortName">ACC_BITS[31:0]</obj_property>
+      <obj_property name="ObjectShortName">ACC_BITS[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/NUM_CLASSES" type="array">
+      <obj_property name="ElementShortName">NUM_CLASSES[31:0]</obj_property>
+      <obj_property name="ObjectShortName">NUM_CLASSES[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/CLASS_IDX_BITS" type="array">
+      <obj_property name="ElementShortName">CLASS_IDX_BITS[31:0]</obj_property>
+      <obj_property name="ObjectShortName">CLASS_IDX_BITS[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/LAYER_BITS" type="array">
+      <obj_property name="ElementShortName">LAYER_BITS[31:0]</obj_property>
+      <obj_property name="ObjectShortName">LAYER_BITS[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/FEATURE_ADDR_BITS" type="array">
+      <obj_property name="ElementShortName">FEATURE_ADDR_BITS[31:0]</obj_property>
+      <obj_property name="ObjectShortName">FEATURE_ADDR_BITS[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/PARAM_ADDR_BITS" type="array">
+      <obj_property name="ElementShortName">PARAM_ADDR_BITS[31:0]</obj_property>
+      <obj_property name="ObjectShortName">PARAM_ADDR_BITS[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/IMG_H" type="array">
+      <obj_property name="ElementShortName">IMG_H[31:0]</obj_property>
+      <obj_property name="ObjectShortName">IMG_H[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/IMG_W" type="array">
+      <obj_property name="ElementShortName">IMG_W[31:0]</obj_property>
+      <obj_property name="ObjectShortName">IMG_W[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/IMG_C" type="array">
+      <obj_property name="ElementShortName">IMG_C[31:0]</obj_property>
+      <obj_property name="ObjectShortName">IMG_C[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/IMG_PIXELS" type="array">
+      <obj_property name="ElementShortName">IMG_PIXELS[31:0]</obj_property>
+      <obj_property name="ObjectShortName">IMG_PIXELS[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/NUM_TEST_IMAGES" type="array">
+      <obj_property name="ElementShortName">NUM_TEST_IMAGES[31:0]</obj_property>
+      <obj_property name="ObjectShortName">NUM_TEST_IMAGES[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/TOTAL_IMG_WORDS" type="array">
+      <obj_property name="ElementShortName">TOTAL_IMG_WORDS[31:0]</obj_property>
+      <obj_property name="ObjectShortName">TOTAL_IMG_WORDS[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/TOTAL_LOGIT_WORDS" type="array">
+      <obj_property name="ElementShortName">TOTAL_LOGIT_WORDS[31:0]</obj_property>
+      <obj_property name="ObjectShortName">TOTAL_LOGIT_WORDS[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/RUN_ALL_IMAGES" type="logic">
+      <obj_property name="ElementShortName">RUN_ALL_IMAGES</obj_property>
+      <obj_property name="ObjectShortName">RUN_ALL_IMAGES</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/RUN_REPEAT_TEST" type="logic">
+      <obj_property name="ElementShortName">RUN_REPEAT_TEST</obj_property>
+      <obj_property name="ObjectShortName">RUN_REPEAT_TEST</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/MAX_RUN_CYCLES" type="array">
+      <obj_property name="ElementShortName">MAX_RUN_CYCLES[31:0]</obj_property>
+      <obj_property name="ObjectShortName">MAX_RUN_CYCLES[31:0]</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_cnn_classifier/HEARTBEAT_CYCLES" type="array">
+      <obj_property name="ElementShortName">HEARTBEAT_CYCLES[31:0]</obj_property>
+      <obj_property name="ObjectShortName">HEARTBEAT_CYCLES[31:0]</obj_property>
+   </wvobject>
+</wave_config>
