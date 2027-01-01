@@ -11,7 +11,7 @@
 **FPGA:** Xilinx Spartan-7 XC7S25 (`xc7s25csga225-1`)  
 **Toolchain:** AMD Vivado 2025.2  
 **Architecture milestone:** Configurable Multilayer CNN Inference Accelerator  
-**Status:** Software architecture established / FPGA multilayer implementation in progress
+**Status:** Convolution, scheduling and feature memory implemented (WP06) / compute path completion (WP07) next
 
 ---
 
@@ -53,41 +53,39 @@ The following properties must be configurable:
 - Activation and accumulator precision.
 - Model parameters and their storage layout.
 
-The initial software model uses five layers:
+The active configuration uses seven layers:
 
-- Four convolutional layers.
+- Six convolutional layers.
 - One fully connected classifier.
 
 ## 1.2 Current software baseline
 
-The current model uses RGB images with a 32 × 32 spatial resolution.
+The active configuration (`config/dxl_tinycnn.json`, profile `lsi_level2_3`) uses RGB images with a 32 × 32 spatial resolution.
 
 The architecture is:
 
 | Layer | Operation | Input | Output |
 |---|---|---|---|
-| 0 | Conv2D + ReLU + MaxPool | 32×32×3 | 16×16×16 |
-| 1 | Conv2D + ReLU + MaxPool | 16×16×16 | 8×8×32 |
-| 2 | Conv2D + ReLU + MaxPool | 8×8×32 | 4×4×32 |
-| 3 | Conv2D + ReLU + MaxPool | 4×4×32 | 2×2×64 |
-| 4 | Fully Connected | 256 | 4 |
+| 0 | Conv2D + ReLU | 32×32×3 | 32×32×16 |
+| 1 | Conv2D + ReLU + MaxPool | 32×32×16 | 16×16×16 |
+| 2 | Conv2D + ReLU | 16×16×16 | 16×16×32 |
+| 3 | Conv2D + ReLU + MaxPool | 16×16×32 | 8×8×32 |
+| 4 | Conv2D + ReLU | 8×8×32 | 8×8×64 |
+| 5 | Conv2D + ReLU + MaxPool | 8×8×64 | 4×4×64 |
+| 6 | Fully Connected | 1,024 | 4 |
 
-Current exported model metrics:
+Current configuration totals:
 
-| Metric | Result |
+| Metric | Value |
 |---|---:|
-| FP32 test accuracy | 80.35% |
-| INT8 test accuracy | 80.325% |
-| Total weights | 33,712 |
-| Total biases | 148 |
-| Total parameters | 33,860 |
-| Total MACs | 2,507,776 |
+| Total weights | 75,952 |
+| Total biases | 228 |
+| Total parameters | 76,180 |
+| Total MACs | 9,883,648 |
 
-These measurements describe the software model.
+Software accuracy for this seven-layer configuration is not yet established by a matching model manifest (see Section 5.5).
 
-They do not establish FPGA inference accuracy or hardware performance.
-
-The next engineering objective is to reproduce the quantized software inference results in RTL.
+The next engineering objective is to complete the compute path in RTL and reproduce the quantized software inference results.
 
 ## 1.3 Main engineering objectives
 
@@ -266,7 +264,7 @@ Implementation will be incremental.
 
 The compute engine must be independent of individual layer names.
 
-For example, `conv1`, `conv2`, `conv3`, and `conv4` should use the same reusable convolution hardware with different configuration records.
+For example, `conv1` through `conv6` should use the same reusable convolution hardware with different configuration records.
 
 ---
 
@@ -586,22 +584,26 @@ Dataset provenance, licensing, class distribution and train/validation/test sepa
 
 ## 5.3 Current CNN architecture
 
-The current software architecture is a custom CNN with four convolutional layers followed by one fully connected classifier.
+The active architecture is a custom CNN with six convolutional layers followed by one fully connected classifier.
 
 ```mermaid
 flowchart TD
-I["Input<br/>32 × 32 × 3"] --> C1["Conv1: 3 → 16<br/>ReLU · MaxPool 2×2"]
-C1 -->|"16 × 16 × 16"| C2["Conv2: 16 → 32<br/>ReLU · MaxPool 2×2"]
-C2 -->|"8 × 8 × 32"| C3["Conv3: 32 → 32<br/>ReLU · MaxPool 2×2"]
-C3 -->|"4 × 4 × 32"| C4["Conv4: 32 → 64<br/>ReLU · MaxPool 2×2"]
-C4 -->|"2 × 2 × 64"| F["Flatten: 256"] --> FCL["Fully Connected: 256 → 4"] --> S["Class Scores"]
-class C1,C2,C3,C4,F,FCL fpga
+I["Input<br/>32 × 32 × 3"] --> C1["Conv1: 3 → 16<br/>ReLU"]
+C1 -->|"32 × 32 × 16"| C2["Conv2: 16 → 16<br/>ReLU · MaxPool 2×2"]
+C2 -->|"16 × 16 × 16"| C3["Conv3: 16 → 32<br/>ReLU"]
+C3 -->|"16 × 16 × 32"| C4["Conv4: 32 → 32<br/>ReLU · MaxPool 2×2"]
+C4 -->|"8 × 8 × 32"| C5["Conv5: 32 → 64<br/>ReLU"]
+C5 -->|"8 × 8 × 64"| C6["Conv6: 64 → 64<br/>ReLU · MaxPool 2×2"]
+C6 -->|"4 × 4 × 64"| F["Flatten: 1,024"] --> FCL["Fully Connected: 1,024 → 4"] --> S["Class Scores"] --> A["Argmax"]
+class C1,C2,C3,C4,C5,C6,F,FCL,A fpga
 class I,S end_
 classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
 classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
 classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
 classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
 ```
+
+Pooling is configured only after `conv2`, `conv4` and `conv6`.
 
 The architecture is defined by the master JSON configuration.
 
@@ -612,13 +614,15 @@ The model must not rely on individually hardcoded layer definitions in RTL.
 | Layer | Weights | Biases | Parameters | MACs |
 |---|---:|---:|---:|---:|
 | conv1 | 432 | 16 | 448 | 442,368 |
-| conv2 | 4,608 | 32 | 4,640 | 1,179,648 |
-| conv3 | 9,216 | 32 | 9,248 | 589,824 |
-| conv4 | 18,432 | 64 | 18,496 | 294,912 |
-| classifier | 1,024 | 4 | 1,028 | 1,024 |
-| **Total** | **33,712** | **148** | **33,860** | **2,507,776** |
+| conv2 | 2,304 | 16 | 2,320 | 2,359,296 |
+| conv3 | 4,608 | 32 | 4,640 | 1,179,648 |
+| conv4 | 9,216 | 32 | 9,248 | 2,359,296 |
+| conv5 | 18,432 | 64 | 18,496 | 1,179,648 |
+| conv6 | 36,864 | 64 | 36,928 | 2,359,296 |
+| classifier | 4,096 | 4 | 4,100 | 4,096 |
+| **Total** | **75,952** | **228** | **76,180** | **9,883,648** |
 
-The largest feature map contains 4,096 elements.
+The largest feature map contains 16,384 elements (`conv1` and `conv2` convolution outputs).
 
 These values are derived from the current 32 × 32 RGB configuration.
 
@@ -626,21 +630,24 @@ Changing the input resolution or layer topology changes these values.
 
 ## 5.5 Current experimental results
 
-The exported model manifest reports:
+No verified accuracy result is recorded yet for the active seven-layer configuration.
 
-| Metric | FP32 | Quantized INT8 |
-|---|---:|---:|
-| Test accuracy | 80.35% | 80.325% |
+The exported manifest `host/model/model_manifest.json` does not match the active configuration:
 
-The observed accuracy difference is:
+| Item | Active configuration | Model manifest |
+|---|---|---|
+| Convolution layers | 6 | 4 |
+| Convolution output channels | 16, 16, 32, 32, 64, 64 | 32, 64, 64, 128 |
+| Classifier input features | 1,024 | 512 |
+| Configuration SHA-256 prefix | `3815b228` | `e7449f7b` |
 
-```math
-\Delta Accuracy = 0.025\text{ percentage points}
-```
+The manifest reports 85.175% FP32 and 84.95% INT8 test accuracy. These figures describe the manifest's model, not the active configuration, and must not be used as its baseline.
 
-This indicates that the current quantization approach preserves the software classification performance closely.
+The parameter files in `rtl/memory/param/` have the entry counts of the seven-layer configuration, but their source checkpoint must still be confirmed.
 
-However, the final acceptance criteria must also include:
+Before physical evaluation, the checkpoint, manifest, parameter files and generated configuration must belong to the same model.
+
+The final acceptance criteria must also include:
 
 - Exact exported parameter verification.
 - Integer inference reproducibility.
@@ -648,7 +655,7 @@ However, the final acceptance criteria must also include:
 - Class-score comparison.
 - Final prediction comparison.
 
-The software results are the current baseline, not proof of FPGA equivalence.
+Software results are a baseline, not proof of FPGA equivalence.
 
 ---
 
@@ -728,9 +735,9 @@ W_{FC} \in
 
 The current classifier has:
 
-- 256 input features.
+- 1,024 input features.
 - 4 output features.
-- 1,024 weights.
+- 4,096 weights.
 - 4 biases.
 
 The model exporter must preserve the expected tensor ordering.
@@ -821,7 +828,7 @@ It must:
 10. Advance to the next layer.
 11. Trigger classification after feature extraction.
 
-The scheduler must use the generated layer configuration rather than hardcoding `conv1`, `conv2`, `conv3`, or `conv4`.
+The scheduler must use the generated layer configuration rather than hardcoding individual layer names.
 
 ## 7.2 Reusable convolution engine
 
@@ -839,7 +846,7 @@ The engine must support:
 - Multichannel accumulation.
 - Configurable feature-map dimensions.
 
-The same convolution engine must execute all four convolution layers.
+The same convolution engine must execute all six convolution layers.
 
 The layer configuration changes between executions, but the underlying compute architecture remains reusable.
 
@@ -918,7 +925,7 @@ Double buffering is not initially mandatory.
 
 Memory capacity must be derived from the configured architecture.
 
-The largest feature map in the current model contains 4,096 elements.
+The largest feature map in the current model contains 16,384 elements.
 
 The actual memory implementation must be evaluated against the XC7S25 BRAM and distributed RAM resources.
 
@@ -979,7 +986,7 @@ X(2y+1,2x+1)
 \end{pmatrix}
 ```
 
-The current model applies this pooling operation after every convolution layer.
+The current model applies this pooling operation after `conv2`, `conv4` and `conv6`.
 
 The pooling unit must receive its dimensions from the active layer configuration.
 
@@ -987,36 +994,46 @@ Average pooling remains a possible extension.
 
 ## 7.9 Fully connected classifier
 
-The classifier receives the flattened output of the final convolution layer.
+The classifier (`rtl/compute/cnn_classifier.sv`, WP07) receives the flattened output of the final pooled feature map.
 
 Current configuration:
 
 ```math
-2\times2\times64=256
+4\times4\times64=1024
 ```
 
 The classifier computes:
 
 ```math
-y_o=b_o+\sum_{i=0}^{255}x_iW_{o,i}
+y_o=b_o+\sum_{i=0}^{1023}x_iW_{o,i}
 ```
 
-for four output classes.
+for four output classes, producing four independent scores.
 
-The classifier must support configurable input and output feature counts.
+The classifier needs:
+
+- A feature-map read interface.
+- A parameter-manager request interface.
+- A MAC interface.
+- A class-score output interface.
+- Start, busy, done and error control.
+
+Dimensions come from the generated classifier layer configuration, not from hardcoded values. The feature buffer is synchronous, the parameter manager already covers the seven-layer address space, and rounding, saturation and bias behavior follow the `cnn_mac` contract.
 
 ## 7.10 Argmax
 
-The classification engine selects the largest class score.
+The argmax engine (`rtl/compute/cnn_argmax.sv`, WP07) selects the largest class score.
 
 ```math
 class_{predicted}=
 \mathrm{argmax}(y_0,y_1,y_2,y_3)
 ```
 
-The initial implementation returns a class index.
+Scores are compared as **signed** values. On a tie, the lowest class index wins.
 
-The host software maps that index to:
+The outputs are the class index, a valid/completion indication and optionally the winning score.
+
+The host software maps the index to:
 
 | Index | Class |
 |---|---|
@@ -1025,9 +1042,7 @@ The host software maps that index to:
 | 2 | Deer |
 | 3 | Horse |
 
-Returning the complete class-score vector is an optional diagnostic feature.
-
-
+The complete class-score vector is also retained for the WP08 classification response.
 
 ## 7.11 Compute Integration Hierarchy
 
@@ -1616,6 +1631,50 @@ These may be explored later, but they must not be assumed by the first sequentia
 
 ---
 
+## 7.20 Classifier and Argmax Integration
+
+`cnn_multilayer_controller` already handles pooling ownership and the classifier handoff, but no classification is calculated yet.
+
+```mermaid
+flowchart TD
+C["cnn_multilayer_controller"] --> S["cnn_layer_scheduler"] --> E["cnn_conv_engine"] --> A["cnn_activation"] --> P["cnn_pooling"] --> FB[("cnn_feature_buffer")]
+FB --> CL["cnn_classifier"]
+PM[("cnn_param_manager")] --> CL
+CL <--> M["cnn_mac"]
+CL --> AG["cnn_argmax"] --> R["Class index + class scores"]
+class C,S,E,A,P,CL,M,AG fpga
+class FB,PM mem
+class R end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
+```
+
+After the final pooling stage, the controller must:
+
+1. Preserve the final pooled bank.
+2. Start the classifier.
+3. Give the classifier feature-memory read access.
+4. Route classifier parameter requests through `cnn_param_manager`.
+5. Wait for all four class scores.
+6. Start argmax and capture the predicted class.
+7. Assert sequence completion and expose the results to the output subsystem.
+
+Required interface adjustments:
+
+| Module | Adjustment |
+|---|---|
+| `cnn_multilayer_controller` | Add classifier and argmax orchestration; move `sequence_done` from the classifier handoff to after argmax |
+| `cnn_layer_scheduler` | Preserve the classifier boundary behavior |
+| `cnn_feature_buffer` | Classifier reads through controller arbitration (convolution, pooling, classifier) |
+| `cnn_param_manager` | Select between convolution and classifier requests; keep address translation |
+| `cnn_conv_engine` | Preserve the convolution path |
+
+`cnn_mac` is currently instantiated inside `cnn_conv_engine`. The classifier initially uses its own sequential `cnn_mac` instance, keeping the arithmetic contract identical without arbitration. MAC sharing is reconsidered after WP09 resource measurement.
+
+---
+
 # 8. Memory Architecture
 
 ## 8.1 Memory hierarchy
@@ -1659,13 +1718,15 @@ Current feature-map sizes:
 | Stage | Elements |
 |---|---:|
 | Input | 3,072 |
-| Conv1 output | 4,096 |
-| Conv2 output | 2,048 |
-| Conv3 output | 512 |
-| Conv4 output | 256 |
+| Conv1 output | 16,384 |
+| Conv2 output / after pooling | 16,384 / 4,096 |
+| Conv3 output | 8,192 |
+| Conv4 output / after pooling | 8,192 / 2,048 |
+| Conv5 output | 4,096 |
+| Conv6 output / after pooling | 4,096 / 1,024 |
 | Classifier output | 4 |
 
-The largest feature map is the first convolution output.
+The largest feature maps are the `conv1` and `conv2` convolution outputs. `cnn_feature_buffer` currently implements two banks of 16,384 signed INT16 elements.
 
 Feature-map addressing must be generated from the active layer dimensions.
 
@@ -1676,11 +1737,13 @@ Current parameter requirements:
 | Layer | Parameters |
 |---|---:|
 | Conv1 | 448 |
-| Conv2 | 4,640 |
-| Conv3 | 9,248 |
-| Conv4 | 18,496 |
-| Classifier | 1,028 |
-| Total | 33,860 |
+| Conv2 | 2,320 |
+| Conv3 | 4,640 |
+| Conv4 | 9,248 |
+| Conv5 | 18,496 |
+| Conv6 | 36,928 |
+| Classifier | 4,100 |
+| Total | 76,180 |
 
 Weights and biases must have separate addressing or an explicitly documented combined layout.
 
@@ -1742,6 +1805,20 @@ Initial packet types:
 | 4 | Status |
 | 5 | Error |
 
+### Classification response (proposed)
+
+The response carries diagnostics in addition to the predicted class:
+
+| Order | Field | Representation | Bytes |
+|:---:|---|---|---:|
+| 1 | Predicted class | Unsigned 8-bit | 1 |
+| 2–5 | Class scores 0–3 | Signed INT32 each | 16 |
+| 6 | FPGA inference cycles | Unsigned 32-bit | 4 |
+
+The 21-byte payload is little-endian. The payload length encoding, sequence handling and checksum algorithm must be fixed before the packet RTL is written.
+
+Packet definitions come from the master JSON, not from independent RTL constants.
+
 ## 9.3 Model parameter transfer
 
 The initial configuration uses:
@@ -1753,6 +1830,8 @@ This means model weights are not currently expected to be transferred through th
 The first implementation may use generated memory initialization files.
 
 Runtime model loading through UART remains a future extension.
+
+WP08 uses the initialized parameter memory and does not add runtime model loading.
 
 The communication architecture must not assume that image transfer automatically implies model parameter transfer.
 
@@ -1911,7 +1990,7 @@ Tasks:
 
 Acceptance criteria:
 
-- All four convolution configurations are supported.
+- All six convolution configurations are supported.
 - Intermediate convolution outputs match the reference.
 - Accumulation and overflow behavior are verified.
 
@@ -1934,127 +2013,263 @@ Acceptance criteria:
 - Input and output feature maps are correctly addressed.
 - Intermediate results match the software reference.
 
-## WP07: Activation and Pooling
+## WP07: Complete CNN Compute Path
 
-**Objective:** Implement configurable post-processing.
+**Objective:** Complete the seven-layer computation: activation, pooling, classifier, argmax and controller handoff.
 
-Tasks:
+### WP07.1 Activation and pooling closure
 
-1. Implement ReLU.
-2. Implement max pooling.
-3. Integrate activation and pooling into layer execution.
-4. Verify output dimensions.
-5. Compare intermediate feature maps.
-
-Acceptance criteria:
-
-- ReLU matches the reference.
-- MaxPool matches the reference.
-- Layer dimensions remain consistent.
-
-## WP08: Classifier and Argmax
-
-**Objective:** Implement final classification.
+Reuse `cnn_activation.sv` and `cnn_pooling.sv`; correct only identified problems.
 
 Tasks:
 
-1. Implement feature flattening.
-2. Implement fully connected MAC operations.
-3. Implement classifier bias.
-4. Implement class-score output.
-5. Implement argmax.
-6. Verify predicted class.
+1. Audit the activation interface against the controller.
+2. Verify activation configuration comes from the generated package.
+3. Audit pooling dimensions, address generation and bank selection.
+4. Verify synchronous read handling, backpressure and error propagation.
+5. Verify automatic continuation after pooling (`conv2`, `conv4`) and classifier handoff (`conv6`).
+
+| ID | Test case | Expected result |
+|---|---|---|
+| ACT01 | Positive activation | Input preserved |
+| ACT02 | Negative activation | Zero output |
+| ACT03 | Zero activation | Zero output |
+| ACT04 | Activation bypass | Input preserved |
+| ACT05 | Invalid activation type | Error reported |
+| ACT06 | Output backpressure | Output remains stable |
+| ACT07 | Reset during operation | Clean recovery |
+| POL01 | 2×2 maximum | Correct maximum |
+| POL02 | Negative values | Correct signed maximum |
+| POL03 | Multiple channels | Independent channel results |
+| POL04 | Full feature-map pooling | Correct output tensor |
+| POL05 | Synchronous read latency | Correct request-response pairing |
+| POL06 | Invalid dimensions | Error reported |
+| POL07 | Output backpressure | No lost output |
+| POL08 | Controller bank ownership | Correct source/destination banks |
+
+### WP07.2 Fully connected classifier
+
+New module: `rtl/compute/cnn_classifier.sv` (Section 7.9).
+
+Execution sequence:
+
+```mermaid
+flowchart TD
+A(["START"]) --> B["Load classifier config"] --> C["Select output class"] --> D["Initialize accumulation"]
+D --> E["Read feature and weight"] --> F["Wait for synchronous responses"] --> G["Multiply and accumulate"]
+G --> H{"1,024 features done?"}
+H -->|no| E
+H -->|yes| I["Apply bias once and finalize score"] --> J{"4 classes done?"}
+J -->|no| C
+J -->|yes| K(["DONE"])
+class B,C,D,E,F,G,I fpga
+class H,J mem
+class A,K end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
+```
+
+| ID | Test case | Expected result |
+|---|---|---|
+| CLS01 | Reset | All status cleared |
+| CLS02 | Start transaction | Busy asserted |
+| CLS03 | First feature read | Correct address |
+| CLS04 | Last feature read | Address 1023 |
+| CLS05 | First class weights | Correct parameter addresses |
+| CLS06 | Last class weights | Correct parameter addresses |
+| CLS07 | All four classes | Four independent scores |
+| CLS08 | Bias application | Applied exactly once |
+| CLS09 | Negative feature values | Correct signed multiplication |
+| CLS10 | MAC backpressure | No operand loss |
+| CLS11 | Memory latency | Correct operand pairing |
+| CLS12 | Invalid configuration | Error asserted |
+| CLS13 | Completion | Single done pulse |
+| CLS14 | Reset mid-computation | Clean recovery |
+| CLS15 | Numerical golden comparison | Matches Python integer reference |
+
+The existing `simulation/testbench/control/tb_cnn_classifier.sv` drives `cnn_multilayer_controller`. The classifier unit testbench must not overwrite it.
+
+### WP07.3 Argmax
+
+New module: `rtl/compute/cnn_argmax.sv` (Section 7.10).
+
+| ID | Test case | Expected result |
+|---|---|---|
+| ARG01 | Class 0 largest | Index 0 |
+| ARG02 | Class 1 largest | Index 1 |
+| ARG03 | Class 2 largest | Index 2 |
+| ARG04 | Class 3 largest | Index 3 |
+| ARG05 | All negative scores | Correct maximum |
+| ARG06 | Equal scores | Lowest index |
+| ARG07 | INT32 maximum/minimum | Correct signed comparison |
+| ARG08 | Reset | Clean state |
+| ARG09 | Invalid input/configuration | Error handling |
+| ARG10 | Output backpressure, if supported | Stable output |
+
+### WP07.4 Controller integration
+
+Implement Section 7.20 and verify:
+
+- Final pooling completion starts the classifier and preserves the final bank.
+- The classifier reads the correct feature map and layer 6 parameters.
+- Classifier completion starts argmax and the result reaches the controller.
+- `sequence_done` occurs exactly once, with no premature completion.
+- Classifier and memory errors propagate.
+- Reset during classification recovers cleanly.
 
 Acceptance criteria:
 
-- Four class scores are generated.
-- Scores match the integer reference.
-- Predicted class matches the software model.
+- Activation works for configured layers.
+- Pooling works with correct dimensions at all three boundaries.
+- The classifier reads all 1,024 features, the correct 4,096 weights and four biases.
+- Four class scores match the integer reference.
+- Argmax returns the correct class.
+- No memory or MAC transaction is lost.
+- All unit and integration regressions pass.
 
-## WP09: Packet and Input Integration
+Deliverables: RTL, unit testbenches, classifier golden comparison, controller integration regression and WP07 merge report.
 
-**Objective:** Connect host communication with inference hardware.
+## WP08: Packet, Input and Output System Integration
+
+**Objective:** Connect the completed accelerator to Python/Jupyter through the UART packet interface. No CNN arithmetic changes.
+
+```mermaid
+flowchart TD
+RX["UART RX"] --> PC["Packet controller"] --> IC["Input controller"] --> IM[("Input memory")] --> MC["CNN multilayer controller"] --> CP["Complete CNN compute path"] --> RC["Result capture"] --> OP["Output packet controller"] --> FIFO["TX FIFO"] --> TX["UART TX"]
+class PC,IC,MC,CP,RC,OP,FIFO fpga
+class IM mem
+class RX,TX end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
+```
 
 Tasks:
 
-1. Integrate packet controller.
-2. Integrate input memory.
-3. Implement image packet handling.
-4. Implement inference request handling.
-5. Implement classification result transmission.
-6. Validate invalid packets.
+1. **Packet controller:** sync detection, type decoding, sequence tracking, payload-length and checksum validation, accept/reject and error reporting.
+2. **Input memory:** store exactly 3,072 RGB bytes in HWC order, reject short or oversized frames, and assert image-ready only after complete reception. Keep it separate from the feature-map buffer.
+3. **Preload path:** verify how input memory connects to the controller's `input_load_*` interface and feature-buffer preload.
+4. **Inference command:** start only after a valid image and a valid request; reject or defer requests while busy.
+5. **Output subsystem:** capture the result, count inference cycles and send the classification response (Section 9).
+6. **Top level:** integrate the multilayer controller. `dxl_uart_cnn_top.v` still implements the older direct UART-to-convolution path.
+
+| Test group | Verification |
+|---|---|
+| Packet RX | Sync, header, sequence, payload length |
+| Packet integrity | Valid and invalid checksum |
+| Input | Correct RGB storage |
+| Input errors | Short, long and malformed packets |
+| Inference command | Correct start behavior |
+| Busy handling | Reject or defer overlapping requests |
+| Output | Correct class-score serialization |
+| TX | FIFO and UART backpressure |
+| Error response | Correct error packet |
+| Full integration | Image packet → CNN → result packet |
 
 Acceptance criteria:
 
-- Image data reaches FPGA memory.
-- Inference can be initiated.
-- Classification results return correctly.
+- A valid image packet is stored as exactly 3,072 bytes with RGB order preserved.
+- Invalid packets are rejected.
+- Inference starts only after valid input.
+- Class index, four scores and cycle count are transmitted correctly.
+- The host can reconstruct the response.
+- No packet data is dropped or duplicated.
 
-## WP10: Complete Multilayer Inference
+## WP09: Vivado Synthesis and Implementation
 
-**Objective:** Integrate all CNN components.
+**Objective:** Turn the verified WP08 system into a physically implementable design on `xc7s25csga225-1` and generate a bitstream.
 
 Tasks:
 
-1. Integrate layer scheduler.
-2. Integrate parameter memory.
-3. Integrate feature-map buffers.
-4. Integrate convolution.
-5. Integrate activation and pooling.
-6. Integrate classifier.
-7. Integrate argmax.
-8. Verify complete inference.
+1. **Source audit:** RTL file set, compilation order, generated `.vh`/`.sv` dependencies, top-level selection, parameter initialization files (`.hex` defaults versus `.mem` project files), XDC constraints, FPGA part and removal of obsolete top levels. The current `dxl_uart_cnn_top.v` uses macros absent from the generated header, and the project top is `cnn_multilayer_controller`.
+2. **Synthesis:** inspect LUT, FF, DSP, BRAM, distributed RAM, inferred latches and critical warnings, especially for the feature buffer, parameter ROM and classifier memory access.
+3. **Implementation:** opt, place, physical optimization where appropriate, route, timing analysis, DRC and bitstream generation.
+4. **Optimization:** measure the sequential design first, then address memory inference, critical paths, high-fanout signals, muxing and MAC utilization. If it does not fit, reduce resources before adding parallelism.
 
 Acceptance criteria:
 
-- Complete five-layer inference executes.
-- Intermediate results match the reference.
-- Final class scores match the reference.
-- Predicted class matches the reference.
+- Synthesis completes with no unintended latches or unresolved critical errors.
+- Utilization fits the target device and implementation completes.
+- Timing constraints are met and DRC is acceptable.
+- Bitstream generation succeeds.
+- Reports are archived with the exact source and configuration commit.
 
-## WP11: Synthesis and Optimization
+## WP10: Host Verification and Physical Inference
 
-**Objective:** Evaluate the design on the Spartan-7.
+**Objective:** Demonstrate physical FPGA classification and numerical agreement with the integer reference.
 
-Tasks:
+### WP10.1 Jupyter host update
 
-1. Run synthesis.
-2. Evaluate LUT utilization.
-3. Evaluate FF utilization.
-4. Evaluate DSP utilization.
-5. Evaluate BRAM utilization.
-6. Perform timing analysis.
-7. Optimize critical paths.
-8. Investigate controlled parallelism.
+Update the existing host notebook. It reads dimensions, class names, quantization and packet definitions from the project configuration and model manifest, with no duplicated constants.
+
+| Stage | Function |
+|---|---|
+| 01 | Environment and configuration validation, including manifest hash match |
+| 02 | Load model manifest |
+| 03 | Load CIFAR test images |
+| 04 | RGB preprocessing |
+| 05 | Input quantization and serialization |
+| 06 | UART connection |
+| 07 | Send image packet |
+| 08 | Send inference request |
+| 09 | Receive classification response |
+| 10 | Reconstruct class scores |
+| 11 | Compare with integer reference |
+| 12 | Calculate accuracy |
+| 13 | Generate confusion matrix |
+| 14 | Performance diagnostics |
+| 15 | Export experiment report |
+
+### WP10.2 Numerical agreement and classification accuracy
+
+For every tested image, compare Python and FPGA class scores and predicted classes.
+
+```math
+E_{max}=\max_i|S_{FPGA,i}-S_{Python,i}|
+```
+
+```math
+Accuracy=\frac{\text{Correct FPGA predictions}}{\text{Total tested images}}\times100\%
+```
+
+Numerical agreement (does the FPGA reproduce the reference?) and classification accuracy (does it match the ground-truth label?) are reported separately.
+
+Evaluate a documented test set and report overall and per-class accuracy, confusion matrix, prediction agreement, score error and representative misclassifications.
+
+### WP10.3 Performance diagnostics
+
+| Metric | Measurement |
+|---|---|
+| Image preprocessing | Python wall-clock time |
+| UART transmission | Host-side transfer time |
+| FPGA inference | Hardware cycle counter |
+| FPGA inference time | Cycles / clock frequency (12 MHz in the active configuration) |
+| UART response | Host-side reception time |
+| Total latency | End-to-end wall-clock time |
+| Throughput | Images per second |
+
+Repeated runs report minimum, average, maximum and standard deviation.
+
+### WP10.4 Physical verification
+
+Test progressively: board initialization, UART, packet integrity, one RGB image, one classification, multiple images, the evaluation subset, then repeated-inference stability. Retain images, expected and received scores, predictions and timing.
 
 Acceptance criteria:
 
-- Synthesis succeeds.
-- Timing constraints are met.
-- Resource utilization is documented.
-- Implementation results are reproducible.
+- The bitstream is programmed and the host communicates with the FPGA.
+- RGB images are transferred correctly and inference completes.
+- Four scores are reconstructed and agree with the integer reference within `verification.maximum_absolute_error`.
+- Predicted classes match the integer reference.
+- Accuracy and confusion matrix are documented.
+- Inference cycles and end-to-end latency are measured.
+- The final experiment report is generated.
 
-## WP12: PH5 Closure
+## PH5 Closure
 
-**Objective:** Complete and document the functional accelerator.
-
-Deliverables:
-
-- Final architecture documentation.
-- Verified model export.
-- Verified RTL.
-- Software reference.
-- Verification reports.
-- Synthesis reports.
-- Implementation reports.
-- PH5 merge report.
-
-Acceptance criteria:
-
-- Complete inference pipeline works.
-- Numerical comparison passes.
-- Hardware results are documented.
-- All mandatory PH5 deliverables are available.
+After WP10, collect the final architecture documentation, verified model export and RTL, software reference, verification, synthesis, implementation and physical results, and the PH5 merge report.
 
 ---
 
@@ -2069,7 +2284,8 @@ Verification is divided into four levels.
 | Unit | Individual RTL modules |
 | Layer | Complete CNN layer |
 | Network | Complete multilayer CNN |
-| Integration | Host-to-FPGA inference |
+| Integration | Packet interface and host-to-FPGA inference |
+| Physical | Programmed board with the updated notebook |
 
 ## 11.2 Intermediate verification
 
@@ -2079,18 +2295,9 @@ The expected verification sequence is:
 
 ```mermaid
 flowchart TD
-n0["Input Image"] --> n1["Conv1 Reference"]
-n1["Conv1 Reference"] --> n2["Conv1 RTL Comparison"]
-n2["Conv1 RTL Comparison"] --> n3["Conv2 Reference"]
-n3["Conv2 Reference"] --> n4["Conv2 RTL Comparison"]
-n4["Conv2 RTL Comparison"] --> n5["Conv3 Reference"]
-n5["Conv3 Reference"] --> n6["Conv3 RTL Comparison"]
-n6["Conv3 RTL Comparison"] --> n7["Conv4 Reference"]
-n7["Conv4 Reference"] --> n8["Conv4 RTL Comparison"]
-n8["Conv4 RTL Comparison"] --> n9["Classifier Comparison"]
-n9["Classifier Comparison"] --> n10["Final Prediction Comparison"]
-class n1,n2,n3,n4,n5,n6,n7,n8,n9 fpga
-class n0,n10 end_
+n0["Input Image"] --> n1["Conv1–Conv6 comparison,<br/>layer by layer"] --> n2["Pooling comparison<br/>after Conv2, Conv4, Conv6"] --> n3["Classifier score comparison"] --> n4["Argmax comparison"] --> n5["Packet response comparison"] --> n6["Physical board comparison"]
+class n1,n2,n3,n4,n5 fpga
+class n0,n6 end_
 classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
 classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
 classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
@@ -2135,10 +2342,11 @@ Important metrics:
 | WNS | Timing margin |
 | Inference cycles | Execution cost |
 | Inference latency | End-to-end hardware latency |
+| End-to-end latency | Host-measured time from preprocessing to received result |
 | Throughput | Inferences per unit time |
 | Power | Optional power evaluation |
 
-The current model requires approximately 2.51 million MAC operations per inference.
+The current model requires approximately 9.88 million MAC operations per inference. At 12 MHz, even an ideal one MAC per cycle would take about 0.82 s; the real sequential design will be slower.
 
 A sequential MAC architecture will require multiple clock cycles per inference.
 
@@ -2164,47 +2372,30 @@ PH5 includes:
 | Feature | PH5 target |
 |---|---|
 | Centralized configuration | Complete |
-| Five-layer software architecture | Established |
-| RGB input | Supported in software |
-| Fixed-point model export | Implement |
-| Model parameter memory | Implement |
-| Multichannel convolution | Implement |
-| Layer scheduling | Implement |
-| Feature-map memory | Implement |
-| ReLU | Implement |
-| Max pooling | Implement |
-| Fully connected classifier | Implement |
-| Argmax | Implement |
-| UART image transfer | Integrate |
-| Classification result | Integrate |
-| Software/FPGA comparison | Complete |
-| Synthesis and resource analysis | Complete |
+| Seven-layer architecture | Configured |
+| Multichannel convolution | Implemented |
+| Layer scheduling and feature-map memory | Implemented |
+| ReLU and max pooling | Verify and close (WP07) |
+| Fully connected classifier and argmax | Implement (WP07) |
+| UART packet, input and output system | Integrate (WP08) |
+| Synthesis, implementation and bitstream | Complete (WP09) |
+| Physical inference, accuracy and diagnostics | Demonstrate (WP10) |
 
-## 13.2 PH6: Physical Classification Demonstration
+## 13.2 PH6: Demonstration and Reproducibility
 
-PH6 focuses on final physical demonstration and reproducibility.
+Physical inference is now a PH5 deliverable (WP10). PH6 focuses on what remains beyond it:
 
 | Feature | PH6 target |
 |---|---|
-| Physical multilayer inference | Demonstrate |
-| Jupyter image-transfer workflow | Finalize |
+| Jupyter demonstration workflow | Polish and reproduce from a clean setup |
 | Model loading workflow | Finalize |
-| Classification result reception | Demonstrate |
-| End-to-end prediction comparison | Demonstrate |
-| Final performance measurement | Complete |
 | Demonstration documentation | Complete |
-
-PH5 establishes the functional accelerator.
-
-PH6 establishes the final reproducible physical demonstration.
-
-Physical testing may still be used during PH5 development.
 
 ---
 
 # 14. PH5 Milestone Schedule
 
-The schedule follows engineering dependencies.
+The schedule follows engineering dependencies. WP07–WP10 are accepted sequentially; documentation and notebook preparation may proceed in parallel.
 
 | Milestone | Work package | Expected outcome |
 |---|---|---|
@@ -2214,19 +2405,31 @@ The schedule follows engineering dependencies.
 | M3 | WP03 | Quantized model exported |
 | M4 | WP04 | Parameter memory operational |
 | M5 | WP05 | Multichannel convolution verified |
-| M6 | WP06 | Layer scheduling verified |
-| M7 | WP07 | Activation and pooling verified |
-| M8 | WP08 | Classifier and argmax verified |
-| M9 | WP09 | Communication integrated |
-| M10 | WP10 | Complete multilayer inference |
-| M11 | WP11 | Synthesis and optimization |
-| M12 | WP12 | PH5 closure |
+| M6 | WP06 | Layer scheduling and feature memory completed |
+| M7 | WP07 | Complete numerical CNN compute path |
+| M8 | WP08 | Complete host-to-CNN interface |
+| M9 | WP09 | FPGA-ready bitstream |
+| M10 | WP10 | Demonstrated physical inference |
+| M11 | PH5 Closure | PH5 documented and merged |
 
-Software ML and hardware development should progress in parallel.
+```mermaid
+flowchart LR
+W6["WP06<br/>Scheduling + feature memory"] --> W7["WP07<br/>Compute path"] --> W8["WP08<br/>Packet + I/O"] --> W9["WP09<br/>Synthesis + bitstream"] --> W10["WP10<br/>Physical inference"] --> C["PH5 Closure"]
+class W6,W7,W8,W9,W10 fpga
+class C end_
+classDef host fill:#e8f1ff,stroke:#3b72c4,color:#10233f
+classDef fpga fill:#e9f7ec,stroke:#3a8a52,color:#10301a
+classDef mem fill:#fff4dc,stroke:#b98218,color:#3d2a05
+classDef end_ fill:#f3eafd,stroke:#7b4fb0,color:#27123f
+```
 
-The software model should not wait for complete hardware implementation.
+Each work package follows three steps:
 
-Likewise, hardware development should not wait for further model accuracy optimization once a reproducible quantized reference is available.
+1. RTL implementation.
+2. Testbench development after RTL approval.
+3. Verification, corrections and closure.
+
+A work package is not complete merely because its RTL compiles.
 
 ---
 
@@ -2273,9 +2476,9 @@ PH5 can be considered complete when all mandatory conditions below are satisfied
 
 - [x] Four-class software architecture established.
 - [x] RGB input pipeline established.
-- [x] Five-layer CNN architecture established.
-- [x] Model checkpoint and export established.
-- [x] Quantized software evaluation established.
+- [x] Seven-layer CNN architecture configured.
+- [ ] Model checkpoint and export match the active seven-layer configuration.
+- [ ] Quantized software evaluation recorded for the active configuration.
 - [ ] Training reproducibility fully documented.
 - [ ] Final dataset provenance and licensing documented.
 - [ ] Final model export verified against RTL configuration.
@@ -2288,7 +2491,7 @@ PH5 can be considered complete when all mandatory conditions below are satisfied
 - [ ] ReLU works.
 - [ ] Max pooling works.
 - [ ] Fully connected classification works.
-- [ ] Argmax returns the correct class.
+- [ ] Argmax returns the correct class, with signed comparison and lowest-index tie-break.
 - [ ] Model parameters are independently addressable.
 
 ## Integration
@@ -2297,7 +2500,7 @@ PH5 can be considered complete when all mandatory conditions below are satisfied
 - [ ] Image transfer works.
 - [ ] Image data reaches compute memory.
 - [ ] Inference can be started through the host interface.
-- [ ] Classification results are returned.
+- [ ] Class index, four scores and cycle count are returned.
 - [ ] Invalid packets and transfer errors are handled.
 
 ## Verification and implementation
@@ -2311,7 +2514,14 @@ PH5 can be considered complete when all mandatory conditions below are satisfied
 - [ ] Bitstream generation succeeds.
 - [ ] PH5 reports are generated.
 
-Physical demonstration and final workflow sign-off remain PH6 deliverables.
+## Physical inference
+
+- [ ] Bitstream is programmed on the Cmod S7-25.
+- [ ] Physical RGB image classification works.
+- [ ] Hardware scores and classes agree with the integer reference.
+- [ ] Accuracy, confusion matrix and latency are documented.
+
+Demonstration polish and reproducibility remain PH6 deliverables.
 
 ---
 
@@ -2319,25 +2529,21 @@ Physical demonstration and final workflow sign-off remain PH6 deliverables.
 
 PH5 is a substantial increase in complexity compared with PH4.
 
-The current five-layer software model provides a concrete target for hardware development.
+The current seven-layer configuration provides a concrete target for hardware development.
 
-The recommended progression is:
+The remaining progression is:
 
-**First:** Maintain the configuration system as the single source of truth.
+**First:** Close activation and pooling (WP07.1).
 
-**Second:** Preserve the trained and quantized software model as the numerical reference.
+**Second:** Build the classifier and argmax and integrate the controller (WP07.2–WP07.4).
 
-**Third:** Implement model parameter memory.
+**Third:** Integrate the packet, input and output system (WP08).
 
-**Fourth:** Extend the PH4 convolution engine to support multichannel operations.
+**Fourth:** Synthesize, implement and generate the bitstream (WP09).
 
-**Fifth:** Implement feature-map memory and reusable layer scheduling.
+**Fifth:** Update the notebook and verify physical inference (WP10).
 
-**Sixth:** Implement ReLU, pooling and fully connected computation.
-
-**Seventh:** Verify the complete CNN against fixed-point software.
-
-**Eighth:** Optimize the architecture for the Spartan-7.
+Throughout, the master configuration remains the single source of truth and the integer software model remains the numerical reference.
 
 The final objective is not a Python-controlled image-processing demonstration.
 
@@ -2349,7 +2555,7 @@ The FPGA executes the actual neural-network computation.
 
 ## Final PH5 Mission
 
-**Build a configurable, fixed-point, five-layer CNN inference accelerator on the Cmod S7-25 capable of classifying RGB images into Cat, Dog, Deer and Horse, with hardware predictions numerically validated against an independent fixed-point software reference.**
+**Build a configurable, fixed-point, seven-layer CNN inference accelerator on the Cmod S7-25 capable of classifying RGB images into Cat, Dog, Deer and Horse, with hardware predictions numerically validated against an independent fixed-point software reference.**
 
 The architecture must remain extensible to different image dimensions, channel counts, kernels, layer configurations and class counts, subject to validated FPGA resource constraints.
 
