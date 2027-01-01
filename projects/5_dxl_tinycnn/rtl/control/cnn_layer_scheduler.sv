@@ -109,7 +109,7 @@ module cnn_layer_scheduler
                     if (start) begin
                         boundary_wait <= 1'b0;
 
-                        if ((int'(start_layer_idx) >= CNN_LAYER_COUNT) ||
+                        if ((int'(start_layer_idx) >= int'(CNN_LAYER_COUNT)) ||
                             (start_cfg.layer_type != CONV2D_TYPE)) begin
                             busy  <= 1'b1;
                             state <= ST_ERROR;
@@ -136,10 +136,10 @@ module cnn_layer_scheduler
 
                 ST_WAIT: begin
                     if (conv_error) begin
-                        state <= ST_ERROR;
+                        boundary_wait <= 1'b0;
+                        state         <= ST_ERROR;
                     end else if (conv_done) begin
                         if (current_needs_pool) begin
-                            // Covers conv2->conv3, conv4->conv5, and conv6->classifier.
                             // Controller owns pooling and completion/handoff after pool_done.
                             boundary_wait <= 1'b1;
                             busy          <= 1'b0;
@@ -181,7 +181,8 @@ module cnn_layer_scheduler
                 end
 
                 default: begin
-                    state <= ST_ERROR;
+                    boundary_wait <= 1'b0;
+                    state         <= ST_ERROR;
                 end
             endcase
         end

@@ -72,6 +72,7 @@ module cnn_multilayer_controller
     logic [LAYER_IDX_BITS-1:0] resume_layer_idx;
     logic                      suppress_mid_done;
     logic                      classifier_handoff_pulse;
+    logic                      final_pool_done_pulse;
 
     // Convolution engine signals
     logic                      conv_busy;
@@ -184,13 +185,24 @@ module cnn_multilayer_controller
         .layer_error       (scheduler_error)
     );
 
-    // Mask intermediate boundary/done pulses when controller automatically pools & resumes
-    assign busy             = scheduler_busy || pool_busy || (ctrl_state == CTRL_POOL_START);
-    assign boundary_wait    = scheduler_boundary_wait && !active_needs_pool;
+    // Keep busy continuously asserted across conv -> pool_start -> pool_wait -> resume/done,
+    // but drop immediately on error so rejected starts (e.g. MC09) do not report busy=1.
+    assign busy = !scheduler_error && !controller_error && (
+                      scheduler_busy ||
+                      pool_busy ||
+                      pool_start ||
+                      auto_restart_pending ||
+                      (ctrl_state != CTRL_IDLE)
+                  );
+
+    assign boundary_wait = (ctrl_state == CTRL_POOL_START) ||
+                           (ctrl_state == CTRL_POOL_WAIT) ||
+                           (scheduler_boundary_wait && !active_needs_pool);
+
     assign classifier_ready = scheduler_classifier_ready || classifier_handoff_pulse;
     assign sequence_done    = (scheduler_done && !suppress_mid_done) ||
                               classifier_handoff_pulse ||
-                              ((ctrl_state == CTRL_POOL_WAIT) && pool_done && !next_layer_exists);
+                              final_pool_done_pulse;
     assign layer_error      = scheduler_error || mem_error || act_error || pool_error;
 
     // Convolution engine (WP05/WP-B3 raw output)
@@ -317,12 +329,12 @@ module cnn_multilayer_controller
         buffer_wr_data = act_out_data;
 
         if (input_load_en) begin
-            buffer_wr_bank = 1'b0; // Preload targets Bank A
+            buffer_wr_bank = 1'b0;
             buffer_wr_addr = input_load_addr;
             buffer_wr_data = input_load_data;
             buffer_wr_en   = input_load_ready;
         end else if (ctrl_state == CTRL_POOL_WAIT) begin
-            buffer_wr_bank = ~scheduler_dst_bank; // Pooled output to opposite bank
+            buffer_wr_bank = ~scheduler_dst_bank;
             buffer_wr_addr = pool_wr_addr;
             buffer_wr_data = pool_wr_data;
             buffer_wr_en   = pool_wr_en && buffer_wr_ready;
@@ -369,12 +381,14 @@ module cnn_multilayer_controller
             resume_layer_idx         <= '0;
             suppress_mid_done        <= 1'b0;
             classifier_handoff_pulse <= 1'b0;
+            final_pool_done_pulse    <= 1'b0;
             layer_overflow           <= 1'b0;
         end else begin
             pool_start               <= 1'b0;
             auto_restart_pending     <= 1'b0;
             resume_after_pool        <= 1'b0;
             classifier_handoff_pulse <= 1'b0;
+            final_pool_done_pulse    <= 1'b0;
 
             if (start) begin
                 layer_overflow    <= 1'b0;
@@ -416,19 +430,20 @@ module cnn_multilayer_controller
                         ctrl_state        <= CTRL_IDLE;
                     end else if (pool_done) begin
                         if (next_layer_exists && next_layer_is_conv) begin
-                            // Case 1: Pool -> Conv (conv2->conv3, conv4->conv5)
+                            // Pool -> Conv (conv2->conv3, conv4->conv5)
                             resume_after_pool    <= 1'b1;
                             auto_restart_pending <= 1'b1;
                             ctrl_state           <= CTRL_CONV_ACTIVE;
                         end else if (next_layer_exists) begin
-                            // Case 2: Pool -> Classifier (conv6->classifier)
+                            // Pool -> Classifier (conv6->classifier)
                             suppress_mid_done        <= 1'b0;
                             classifier_handoff_pulse <= 1'b1;
                             ctrl_state               <= CTRL_IDLE;
                         end else begin
-                            // Case 4: Final completion with no downstream layer
-                            suppress_mid_done <= 1'b0;
-                            ctrl_state        <= CTRL_IDLE;
+                            // Final pooling stage completion
+                            suppress_mid_done     <= 1'b0;
+                            final_pool_done_pulse <= 1'b1;
+                            ctrl_state            <= CTRL_IDLE;
                         end
                     end
                 end

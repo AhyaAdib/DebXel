@@ -1,0 +1,11 @@
+Group D Regression Summary (5_dxl_tinycnn)
+Timestamp: Fri Jan 01 11:02:10 +0700 2027
+PASS=1 FAIL=3
+------------------------------------------------------------------------
+FAIL | compute_sim | tb_cnn_activation              | log= | note=ERROR: [Common 17-39] 'launch_simulation' failed due to earlier errors.
+
+FAIL | control_sim | tb_cnn_multilayer_controller   | log= | note=ERROR: [Common 17-39] 'launch_simulation' failed due to earlier errors.
+
+PASS | control_sim | tb_cnn_continuation            | log=D:/DebXel/projects/5_dxl_tinycnn/vivado/5_dxl_tinycnn/5_dxl_tinycnn.sim/control_sim/behav/xsim/simulate.log | note=
+FAIL | control_sim | tb_cnn_classifier              | log= | note=ERROR: [Common 17-39] 'launch_simulation' failed due to earlier errors.
+
