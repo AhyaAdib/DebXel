@@ -4,8 +4,13 @@
 module cnn_multilayer_controller
     import dxl_tinycnn_config_pkg::*;
 #(
-    parameter int unsigned ACT_BITS = `CNN_ACT_BITS,
-    parameter int unsigned ACC_BITS = `CNN_ACC_BITS,
+    parameter int unsigned ACT_BITS            = `CNN_ACT_BITS,
+    parameter int unsigned ACC_BITS            = `CNN_ACC_BITS,
+    parameter int unsigned WEIGHT_BITS         = `CNN_WEIGHT_BITS,
+    parameter int unsigned FRAC_BITS           = `CNN_FRAC_BITS,
+    parameter int unsigned NUM_CLASSES         = `CNN_NUM_CLASSES,
+    parameter int unsigned CLASSIFIER_FEATURES = 1024,
+    parameter int unsigned CLASSIFIER_LAYER    = 6,
 
     parameter int unsigned LAYER_IDX_BITS =
         (`CNN_NUM_LAYERS > 1) ? $clog2(`CNN_NUM_LAYERS) : 1,
@@ -15,13 +20,15 @@ module cnn_multilayer_controller
     parameter int unsigned PARAM_ADDR_BITS =
         (`CNN_TOTAL_WEIGHTS > 1) ? $clog2(`CNN_TOTAL_WEIGHTS) : 1,
 
+    parameter int unsigned CLASS_IDX_BITS =
+        (NUM_CLASSES > 1) ? $clog2(NUM_CLASSES) : 1,
+
     parameter string WEIGHT_INIT_FILE = "param/cnn_weights.hex",
     parameter string BIAS_INIT_FILE   = "param/cnn_biases.hex"
 ) (
     input  logic                         clk,
     input  logic                         rst,
 
-    // Sequence control
     input  logic                         start,
     input  logic [LAYER_IDX_BITS-1:0]    start_layer_idx,
 
@@ -35,7 +42,12 @@ module cnn_multilayer_controller
 
     output logic [LAYER_IDX_BITS-1:0]    active_layer_idx,
 
-    // Initial input-image preload interface (writes into Bank A while idle)
+    output logic signed [ACC_BITS-1:0]   class_scores [0:NUM_CLASSES-1],
+    output logic                         scores_valid,
+    output logic [CLASS_IDX_BITS-1:0]    predicted_class,
+    output logic                         argmax_valid,
+    output logic                         argmax_done,
+
     input  logic                         input_load_en,
     input  logic [FEATURE_ADDR_BITS-1:0] input_load_addr,
     input  logic signed [ACT_BITS-1:0]   input_load_data,
@@ -45,16 +57,21 @@ module cnn_multilayer_controller
     localparam int unsigned CONV2D_TYPE  = 1;
     localparam int unsigned POOL_MAXPOOL = 1;
 
-    typedef enum logic [1:0] {
+    typedef enum logic [3:0] {
         CTRL_IDLE,
         CTRL_CONV_ACTIVE,
         CTRL_POOL_START,
-        CTRL_POOL_WAIT
+        CTRL_POOL_WAIT,
+        CTRL_CLASSIFIER_START,
+        CTRL_CLASSIFIER_WAIT,
+        CTRL_ARGMAX_START,
+        CTRL_ARGMAX_WAIT,
+        CTRL_COMPLETE,
+        CTRL_ERROR
     } ctrl_state_t;
 
     ctrl_state_t ctrl_state;
 
-    // Scheduler & restart signals
     logic                      scheduler_busy;
     logic                      scheduler_conv_start;
     logic                      scheduler_src_bank;
@@ -69,25 +86,28 @@ module cnn_multilayer_controller
     logic                      auto_restart_pending;
     logic                      resume_after_pool;
     logic                      pooled_bank_reg;
+    logic                      pool_dst_bank;
     logic [LAYER_IDX_BITS-1:0] resume_layer_idx;
     logic                      suppress_mid_done;
     logic                      classifier_handoff_pulse;
-    logic                      final_pool_done_pulse;
+    logic                      error_pulse_reg;
 
-    // Convolution engine signals
     logic                      conv_busy;
     logic                      conv_done;
     logic                      conv_error;
     logic                      conv_overflow;
 
-    // Activation pipeline signals
     logic                      act_in_ready;
     logic                      act_out_valid;
     logic                      act_out_ready;
     logic signed [ACT_BITS-1:0] act_out_data;
     logic                      act_error;
 
-    // Pooling engine signals
+    logic [FEATURE_ADDR_BITS-1:0] act_addr_pipe;
+    logic                         act_addr_valid;
+    logic                         act_wr_fire;
+    logic                         act_wr_accept;
+
     logic                         pool_start;
     logic                         pool_busy;
     logic                         pool_done;
@@ -101,7 +121,32 @@ module cnn_multilayer_controller
     logic signed [ACT_BITS-1:0]   pool_wr_data;
     logic                         pool_wr_ready;
 
-    // Engine read/write wires (avoids self-assignment in mux)
+    logic                         cls_start;
+    logic                         cls_busy;
+    logic                         cls_done;
+    logic                         cls_error;
+    logic                         cls_overflow;
+    logic                         cls_feat_rd_en;
+    logic [FEATURE_ADDR_BITS-1:0] cls_feat_rd_addr;
+    logic signed [ACT_BITS-1:0]   cls_feat_rd_data;
+    logic                         cls_feat_rd_valid;
+    logic                         cls_param_rd_en;
+    logic [LAYER_IDX_BITS-1:0]    cls_param_layer_idx;
+    logic                         cls_param_is_bias;
+    logic [PARAM_ADDR_BITS-1:0]   cls_param_local_addr;
+    logic signed [ACC_BITS-1:0]   cls_scores [0:NUM_CLASSES-1];
+    logic                         cls_scores_valid;
+
+    logic                         argmax_start;
+    logic                         argmax_busy;
+    logic                         argmax_error;
+    logic                         argmax_done_int;
+    logic signed [ACC_BITS-1:0]   argmax_max_score;
+
+    logic signed [ACC_BITS-1:0]   class_scores_reg [0:NUM_CLASSES-1];
+    logic                         scores_valid_reg;
+    logic                         argmax_done_reg;
+
     logic                         engine_rd_en;
     logic [FEATURE_ADDR_BITS-1:0] engine_rd_addr;
     logic                         engine_wr_en;
@@ -109,7 +154,6 @@ module cnn_multilayer_controller
     logic [FEATURE_ADDR_BITS-1:0] engine_wr_addr;
     logic signed [ACT_BITS-1:0]   engine_wr_data;
 
-    // Feature buffer port wires
     logic                         buf_rd_en;
     logic                         feature_rd_bank;
     logic [FEATURE_ADDR_BITS-1:0] buf_rd_addr;
@@ -124,12 +168,16 @@ module cnn_multilayer_controller
     logic signed [ACT_BITS-1:0]   buffer_wr_data;
     logic                         buffer_wr_error;
 
-    // Unified engine/controller error wires
     logic                         engine_feature_rd_error;
     logic                         engine_feature_wr_error;
     logic                         controller_error;
+    logic                         any_error;
 
-    // Parameter manager signals
+    logic [LAYER_IDX_BITS-1:0]    conv_param_layer_idx;
+    logic                         conv_param_is_bias;
+    logic [PARAM_ADDR_BITS-1:0]   conv_param_local_addr;
+    logic                         conv_param_rd_en;
+
     logic [LAYER_IDX_BITS-1:0]    param_layer_idx;
     logic                         param_is_bias;
     logic [PARAM_ADDR_BITS-1:0]   param_local_addr;
@@ -138,6 +186,7 @@ module cnn_multilayer_controller
     logic signed [ACC_BITS-1:0]   param_data;
     logic                         param_valid;
     logic                         param_error;
+    logic                         cls_owns_param;
 
     cnn_layer_cfg_t active_cfg;
     cnn_layer_cfg_t next_cfg;
@@ -151,18 +200,19 @@ module cnn_multilayer_controller
         next_cfg           = next_layer_exists ? get_layer_cfg(int'(active_layer_idx) + 1) : '0;
         next_layer_is_conv = next_layer_exists && (next_cfg.layer_type == CONV2D_TYPE);
         active_needs_pool  = (active_cfg.pool_type == POOL_MAXPOOL);
+        pool_dst_bank      = ~scheduler_dst_bank;
     end
 
     assign engine_feature_rd_error = buffer_rd_error;
     assign engine_feature_wr_error = buffer_wr_error;
     assign mem_error               = buffer_rd_error || buffer_wr_error;
-    assign controller_error        = conv_error || mem_error || param_error || act_error || pool_error;
+    assign controller_error        = conv_error || mem_error || param_error ||
+                                     act_error || pool_error || cls_error || argmax_error;
+    assign any_error               = scheduler_error || controller_error || error_pulse_reg;
 
-    // External start takes priority over automatic post-pool restart.
     assign sched_start_mux     = start || (auto_restart_pending && (ctrl_state == CTRL_CONV_ACTIVE));
     assign sched_start_idx_mux = start ? start_layer_idx : resume_layer_idx;
 
-    // Layer scheduler
     cnn_layer_scheduler #(
         .LAYER_IDX_BITS(LAYER_IDX_BITS)
     ) u_layer_scheduler (
@@ -185,12 +235,14 @@ module cnn_multilayer_controller
         .layer_error       (scheduler_error)
     );
 
-    // Keep busy continuously asserted across conv -> pool_start -> pool_wait -> resume/done,
-    // but drop immediately on error so rejected starts (e.g. MC09) do not report busy=1.
-    assign busy = !scheduler_error && !controller_error && (
+    assign busy = !any_error && (ctrl_state != CTRL_ERROR) && (
                       scheduler_busy ||
                       pool_busy ||
                       pool_start ||
+                      cls_busy ||
+                      cls_start ||
+                      argmax_busy ||
+                      argmax_start ||
                       auto_restart_pending ||
                       (ctrl_state != CTRL_IDLE)
                   );
@@ -199,13 +251,10 @@ module cnn_multilayer_controller
                            (ctrl_state == CTRL_POOL_WAIT) ||
                            (scheduler_boundary_wait && !active_needs_pool);
 
-    assign classifier_ready = scheduler_classifier_ready || classifier_handoff_pulse;
-    assign sequence_done    = (scheduler_done && !suppress_mid_done) ||
-                              classifier_handoff_pulse ||
-                              final_pool_done_pulse;
-    assign layer_error      = scheduler_error || mem_error || act_error || pool_error;
+    assign classifier_ready = classifier_handoff_pulse;
+    assign sequence_done    = (ctrl_state == CTRL_COMPLETE) && !any_error;
+    assign layer_error      = any_error;
 
-    // Convolution engine (WP05/WP-B3 raw output)
     cnn_conv_engine #(
         .ACT_BITS          (ACT_BITS),
         .ACC_BITS          (ACC_BITS),
@@ -231,16 +280,32 @@ module cnn_multilayer_controller
         .feature_wr_addr  (engine_wr_addr),
         .feature_wr_data  (engine_wr_data),
         .feature_wr_error (engine_feature_wr_error),
-        .param_layer_idx  (param_layer_idx),
-        .param_is_bias    (param_is_bias),
-        .param_local_addr (param_local_addr),
-        .param_rd_en      (param_rd_en),
-        .param_data       (param_data),
-        .param_valid      (param_valid),
-        .param_error      (param_error)
+        .param_layer_idx  (conv_param_layer_idx),
+        .param_is_bias    (conv_param_is_bias),
+        .param_local_addr (conv_param_local_addr),
+        .param_rd_en      (conv_param_rd_en),
+        .param_data       (cls_owns_param ? '0   : param_data),
+        .param_valid      (cls_owns_param ? 1'b0 : param_valid),
+        .param_error      (cls_owns_param ? 1'b0 : param_error)
     );
 
-    // Parameter manager
+    assign cls_owns_param = (ctrl_state == CTRL_CLASSIFIER_START) ||
+                            (ctrl_state == CTRL_CLASSIFIER_WAIT);
+
+    always_comb begin
+        if (cls_owns_param) begin
+            param_layer_idx  = cls_param_layer_idx;
+            param_is_bias    = cls_param_is_bias;
+            param_local_addr = cls_param_local_addr;
+            param_rd_en      = cls_param_rd_en;
+        end else begin
+            param_layer_idx  = conv_param_layer_idx;
+            param_is_bias    = conv_param_is_bias;
+            param_local_addr = conv_param_local_addr;
+            param_rd_en      = conv_param_rd_en;
+        end
+    end
+
     cnn_param_manager #(
         .WEIGHT_INIT_FILE (WEIGHT_INIT_FILE),
         .BIAS_INIT_FILE   (BIAS_INIT_FILE)
@@ -256,7 +321,6 @@ module cnn_multilayer_controller
         .param_error   (param_error)
     );
 
-    // Activation stage (WP-B1)
     assign act_out_ready   = !input_load_en && (ctrl_state != CTRL_POOL_WAIT) && buffer_wr_ready;
     assign engine_wr_ready = act_in_ready && !input_load_en;
 
@@ -275,7 +339,26 @@ module cnn_multilayer_controller
         .error           (act_error)
     );
 
-    // Pooling stage (WP-B2)
+    assign act_wr_fire   = engine_wr_en && engine_wr_ready;
+    assign act_wr_accept = act_out_valid && act_out_ready && !input_load_en && (ctrl_state == CTRL_CONV_ACTIVE);
+
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            act_addr_pipe  <= '0;
+            act_addr_valid <= 1'b0;
+        end else begin
+            if (act_wr_fire && !act_wr_accept) begin
+                act_addr_pipe  <= engine_wr_addr;
+                act_addr_valid <= 1'b1;
+            end else if (act_wr_fire && act_wr_accept) begin
+                act_addr_pipe  <= engine_wr_addr;
+                act_addr_valid <= 1'b1;
+            end else if (act_wr_accept) begin
+                act_addr_valid <= 1'b0;
+            end
+        end
+    end
+
     cnn_pooling #(
         .DATA_BITS (ACT_BITS),
         .ADDR_BITS (FEATURE_ADDR_BITS)
@@ -305,27 +388,96 @@ module cnn_multilayer_controller
         .wr_error    (buffer_wr_error)
     );
 
-    // Read port mux: conv engine during conv, pooling engine during pool
+    cnn_classifier #(
+        .ACT_BITS         (ACT_BITS),
+        .WEIGHT_BITS      (WEIGHT_BITS),
+        .ACC_BITS         (ACC_BITS),
+        .FRAC_BITS        (FRAC_BITS),
+        .LAYER_IDX_BITS   (LAYER_IDX_BITS),
+        .ADDR_BITS        (FEATURE_ADDR_BITS),
+        .PARAM_ADDR_BITS  (PARAM_ADDR_BITS),
+        .NUM_CLASSES      (NUM_CLASSES),
+        .NUM_FEATURES     (CLASSIFIER_FEATURES),
+        .CLASSIFIER_LAYER (CLASSIFIER_LAYER)
+    ) u_classifier (
+        .clk              (clk),
+        .rst              (rst),
+        .start            (cls_start),
+        .busy             (cls_busy),
+        .done             (cls_done),
+        .error            (cls_error),
+        .overflow         (cls_overflow),
+        .feature_rd_en    (cls_feat_rd_en),
+        .feature_rd_addr  (cls_feat_rd_addr),
+        .feature_rd_data  (cls_feat_rd_data),
+        .feature_rd_valid (cls_feat_rd_valid),
+        .feature_rd_error (buffer_rd_error),
+        .param_layer_idx  (cls_param_layer_idx),
+        .param_is_bias    (cls_param_is_bias),
+        .param_local_addr (cls_param_local_addr),
+        .param_rd_en      (cls_param_rd_en),
+        .param_data       (cls_owns_param ? param_data  : '0),
+        .param_valid      (cls_owns_param ? param_valid : 1'b0),
+        .param_error      (cls_owns_param ? param_error : 1'b0),
+        .class_scores     (cls_scores),
+        .scores_valid     (cls_scores_valid)
+    );
+
+    cnn_argmax #(
+        .SCORE_BITS  (ACC_BITS),
+        .NUM_CLASSES (NUM_CLASSES),
+        .IDX_BITS    (CLASS_IDX_BITS)
+    ) u_argmax (
+        .clk             (clk),
+        .rst             (rst),
+        .start           (argmax_start),
+        .scores_valid    (cls_scores_valid),
+        .scores          (cls_scores),
+        .busy            (argmax_busy),
+        .done            (argmax_done_int),
+        .valid           (argmax_valid),
+        .error           (argmax_error),
+        .predicted_class (predicted_class),
+        .max_score       (argmax_max_score)
+    );
+
     always_comb begin
-        if (ctrl_state == CTRL_POOL_WAIT) begin
+        for (int i = 0; i < int'(NUM_CLASSES); i++) begin
+            class_scores[i] = class_scores_reg[i];
+        end
+    end
+    assign scores_valid = scores_valid_reg;
+    assign argmax_done  = argmax_done_reg;
+
+    always_comb begin
+        if (ctrl_state == CTRL_CLASSIFIER_WAIT) begin
+            buf_rd_en       = cls_feat_rd_en;
+            feature_rd_bank = pooled_bank_reg;
+            buf_rd_addr     = cls_feat_rd_addr;
+        end else if (ctrl_state == CTRL_POOL_WAIT) begin
             buf_rd_en       = pool_rd_en;
             feature_rd_bank = scheduler_dst_bank;
             buf_rd_addr     = pool_rd_addr;
-        end else begin
+        end else if (ctrl_state == CTRL_CONV_ACTIVE) begin
             buf_rd_en       = engine_rd_en;
             feature_rd_bank = scheduler_src_bank;
             buf_rd_addr     = engine_rd_addr;
+        end else begin
+            buf_rd_en       = 1'b0;
+            feature_rd_bank = scheduler_src_bank;
+            buf_rd_addr     = '0;
         end
     end
 
-    assign pool_rd_data  = (ctrl_state == CTRL_POOL_WAIT) ? feature_rd_data  : '0;
-    assign pool_rd_valid = (ctrl_state == CTRL_POOL_WAIT) ? feature_rd_valid : 1'b0;
+    assign pool_rd_data      = (ctrl_state == CTRL_POOL_WAIT)       ? feature_rd_data  : '0;
+    assign pool_rd_valid     = (ctrl_state == CTRL_POOL_WAIT)       ? feature_rd_valid : 1'b0;
+    assign cls_feat_rd_data  = (ctrl_state == CTRL_CLASSIFIER_WAIT) ? feature_rd_data  : '0;
+    assign cls_feat_rd_valid = (ctrl_state == CTRL_CLASSIFIER_WAIT) ? feature_rd_valid : 1'b0;
 
-    // Dual-bank feature buffer write arbitration (loop-free)
     always_comb begin
         buffer_wr_en   = 1'b0;
         buffer_wr_bank = scheduler_dst_bank;
-        buffer_wr_addr = engine_wr_addr;
+        buffer_wr_addr = act_addr_valid ? act_addr_pipe : engine_wr_addr;
         buffer_wr_data = act_out_data;
 
         if (input_load_en) begin
@@ -334,13 +486,13 @@ module cnn_multilayer_controller
             buffer_wr_data = input_load_data;
             buffer_wr_en   = input_load_ready;
         end else if (ctrl_state == CTRL_POOL_WAIT) begin
-            buffer_wr_bank = ~scheduler_dst_bank;
+            buffer_wr_bank = pool_dst_bank;
             buffer_wr_addr = pool_wr_addr;
             buffer_wr_data = pool_wr_data;
             buffer_wr_en   = pool_wr_en && buffer_wr_ready;
-        end else if (act_out_valid) begin
+        end else if (act_out_valid && (ctrl_state == CTRL_CONV_ACTIVE)) begin
             buffer_wr_bank = scheduler_dst_bank;
-            buffer_wr_addr = engine_wr_addr;
+            buffer_wr_addr = act_addr_valid ? act_addr_pipe : engine_wr_addr;
             buffer_wr_data = act_out_data;
             buffer_wr_en   = buffer_wr_ready;
         end
@@ -370,30 +522,40 @@ module cnn_multilayer_controller
         .wr_error (buffer_wr_error)
     );
 
-    // Boundary pooling orchestration & automatic continuation FSM
     always_ff @(posedge clk) begin
         if (rst) begin
             ctrl_state               <= CTRL_IDLE;
             pool_start               <= 1'b0;
+            cls_start                <= 1'b0;
+            argmax_start             <= 1'b0;
             auto_restart_pending     <= 1'b0;
             resume_after_pool        <= 1'b0;
             pooled_bank_reg          <= 1'b0;
             resume_layer_idx         <= '0;
             suppress_mid_done        <= 1'b0;
             classifier_handoff_pulse <= 1'b0;
-            final_pool_done_pulse    <= 1'b0;
+            error_pulse_reg          <= 1'b0;
             layer_overflow           <= 1'b0;
+            scores_valid_reg         <= 1'b0;
+            argmax_done_reg          <= 1'b0;
+            for (int i = 0; i < int'(NUM_CLASSES); i++) begin
+                class_scores_reg[i] <= '0;
+            end
         end else begin
             pool_start               <= 1'b0;
+            cls_start                <= 1'b0;
+            argmax_start             <= 1'b0;
             auto_restart_pending     <= 1'b0;
             resume_after_pool        <= 1'b0;
             classifier_handoff_pulse <= 1'b0;
-            final_pool_done_pulse    <= 1'b0;
+            error_pulse_reg          <= 1'b0;
+            argmax_done_reg          <= 1'b0;
 
             if (start) begin
                 layer_overflow    <= 1'b0;
                 suppress_mid_done <= 1'b0;
-            end else if (conv_overflow) begin
+                scores_valid_reg  <= 1'b0;
+            end else if (conv_overflow || cls_overflow) begin
                 layer_overflow    <= 1'b1;
             end
 
@@ -405,17 +567,17 @@ module cnn_multilayer_controller
                 end
 
                 CTRL_CONV_ACTIVE: begin
-                    if (controller_error) begin
+                    if (controller_error || scheduler_error) begin
                         suppress_mid_done <= 1'b0;
-                        ctrl_state        <= CTRL_IDLE;
+                        ctrl_state        <= CTRL_ERROR;
                     end else if (scheduler_boundary_wait && active_needs_pool) begin
                         suppress_mid_done <= 1'b1;
-                        pooled_bank_reg   <= ~scheduler_dst_bank;
+                        pooled_bank_reg   <= pool_dst_bank;
                         resume_layer_idx  <= LAYER_IDX_BITS'(int'(active_layer_idx) + 1);
                         ctrl_state        <= CTRL_POOL_START;
                     end else if (scheduler_done) begin
                         suppress_mid_done <= 1'b0;
-                        ctrl_state        <= CTRL_IDLE;
+                        ctrl_state        <= CTRL_COMPLETE;
                     end
                 end
 
@@ -427,29 +589,74 @@ module cnn_multilayer_controller
                 CTRL_POOL_WAIT: begin
                     if (pool_error || controller_error) begin
                         suppress_mid_done <= 1'b0;
-                        ctrl_state        <= CTRL_IDLE;
+                        ctrl_state        <= CTRL_ERROR;
                     end else if (pool_done) begin
                         if (next_layer_exists && next_layer_is_conv) begin
-                            // Pool -> Conv (conv2->conv3, conv4->conv5)
                             resume_after_pool    <= 1'b1;
                             auto_restart_pending <= 1'b1;
                             ctrl_state           <= CTRL_CONV_ACTIVE;
                         end else if (next_layer_exists) begin
-                            // Pool -> Classifier (conv6->classifier)
                             suppress_mid_done        <= 1'b0;
                             classifier_handoff_pulse <= 1'b1;
-                            ctrl_state               <= CTRL_IDLE;
+                            ctrl_state               <= CTRL_CLASSIFIER_START;
                         end else begin
-                            // Final pooling stage completion
-                            suppress_mid_done     <= 1'b0;
-                            final_pool_done_pulse <= 1'b1;
-                            ctrl_state            <= CTRL_IDLE;
+                            suppress_mid_done <= 1'b0;
+                            ctrl_state        <= CTRL_COMPLETE;
                         end
                     end
                 end
 
-                default: begin
+                CTRL_CLASSIFIER_START: begin
+                    if (controller_error) begin
+                        ctrl_state <= CTRL_ERROR;
+                    end else begin
+                        cls_start  <= 1'b1;
+                        ctrl_state <= CTRL_CLASSIFIER_WAIT;
+                    end
+                end
+
+                CTRL_CLASSIFIER_WAIT: begin
+                    if (cls_error || controller_error) begin
+                        ctrl_state <= CTRL_ERROR;
+                    end else if (cls_done) begin
+                        for (int i = 0; i < int'(NUM_CLASSES); i++) begin
+                            class_scores_reg[i] <= cls_scores[i];
+                        end
+                        scores_valid_reg <= cls_scores_valid;
+                        ctrl_state       <= CTRL_ARGMAX_START;
+                    end
+                end
+
+                CTRL_ARGMAX_START: begin
+                    if (controller_error) begin
+                        ctrl_state <= CTRL_ERROR;
+                    end else begin
+                        argmax_start <= 1'b1;
+                        ctrl_state   <= CTRL_ARGMAX_WAIT;
+                    end
+                end
+
+                CTRL_ARGMAX_WAIT: begin
+                    if (argmax_error || controller_error) begin
+                        ctrl_state <= CTRL_ERROR;
+                    end else if (argmax_done_int) begin
+                        argmax_done_reg <= 1'b1;
+                        ctrl_state      <= CTRL_COMPLETE;
+                    end
+                end
+
+                CTRL_COMPLETE: begin
                     ctrl_state <= CTRL_IDLE;
+                end
+
+                CTRL_ERROR: begin
+                    error_pulse_reg <= 1'b1;
+                    ctrl_state      <= CTRL_IDLE;
+                end
+
+                default: begin
+                    error_pulse_reg <= 1'b1;
+                    ctrl_state      <= CTRL_ERROR;
                 end
             endcase
         end

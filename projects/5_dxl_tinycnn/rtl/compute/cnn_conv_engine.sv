@@ -97,6 +97,7 @@ module cnn_conv_engine
     logic                      feat_req_sent;
     logic                      next_weight_cap;
     logic                      next_feat_cap;
+    logic                      tap_x_err;
 
     // Datapath & MAC signals
     logic signed [ACT_BITS-1:0]    activation_reg;
@@ -237,6 +238,7 @@ module cnn_conv_engine
             feat_req_sent   <= 1'b0;
             next_weight_cap <= 1'b0;
             next_feat_cap   <= 1'b0;
+            tap_x_err       <= 1'b0;
             activation_reg  <= '0;
             weight_reg      <= '0;
             bias_reg        <= '0;
@@ -324,9 +326,16 @@ module cnn_conv_engine
                         param_req_sent <= 1'b0;
                         state          <= ST_ERROR;
                     end else if (param_valid) begin
-                        bias_reg       <= param_data;
-                        param_req_sent <= 1'b0;
-                        state          <= ST_TAP_REQUEST;
+                        if (^param_data === 1'bx) begin
+                            $error("[CONV_X] BIAS layer=%0d out_ch=%0d param_data=x",
+                                   active_layer, output_ch);
+                            param_req_sent <= 1'b0;
+                            state          <= ST_ERROR;
+                        end else begin
+                            bias_reg       <= param_data;
+                            param_req_sent <= 1'b0;
+                            state          <= ST_TAP_REQUEST;
+                        end
                     end
                 end
 
@@ -350,25 +359,49 @@ module cnn_conv_engine
                     end else begin
                         next_weight_cap = weight_captured;
                         next_feat_cap   = feat_captured;
+                        tap_x_err       = 1'b0;
 
                         if (param_valid && !weight_captured) begin
-                            weight_reg      <= WEIGHT_BITS'($signed(param_data));
-                            next_weight_cap  = 1'b1;
-                            param_req_sent  <= 1'b0;
+                            if (^param_data === 1'bx) begin
+                                $error("[CONV_X] WEIGHT layer=%0d out=(%0d,%0d,%0d) tap=%0d addr=%0d param_data=x",
+                                       active_layer, output_y, output_x, output_ch,
+                                       tap_count, weight_local_address);
+                                tap_x_err = 1'b1;
+                            end else begin
+                                weight_reg      <= WEIGHT_BITS'($signed(param_data));
+                                next_weight_cap  = 1'b1;
+                                param_req_sent  <= 1'b0;
+                            end
                         end
 
                         if (tap_in_bounds && feature_rd_valid && !feat_captured) begin
-                            activation_reg  <= feature_rd_data;
-                            next_feat_cap    = 1'b1;
-                            feat_req_sent   <= 1'b0;
+                            if (^feature_rd_data === 1'bx) begin
+                                $error("[CONV_X] FEAT layer=%0d out=(%0d,%0d,%0d) tap=%0d addr=%0d feat_data=x",
+                                       active_layer, output_y, output_x, output_ch,
+                                       tap_count, input_feature_address);
+                                tap_x_err = 1'b1;
+                            end else begin
+                                activation_reg  <= feature_rd_data;
+                                next_feat_cap    = 1'b1;
+                                feat_req_sent   <= 1'b0;
+                            end
                         end
 
-                        weight_captured <= next_weight_cap;
-                        feat_captured   <= next_feat_cap;
+                        if (tap_x_err) begin
+                            weight_captured <= 1'b0;
+                            feat_captured   <= 1'b0;
+                            param_req_sent  <= 1'b0;
+                            feat_req_sent   <= 1'b0;
+                            mac_input_valid <= 1'b0;
+                            state           <= ST_ERROR;
+                        end else begin
+                            weight_captured <= next_weight_cap;
+                            feat_captured   <= next_feat_cap;
 
-                        if (next_weight_cap && next_feat_cap) begin
-                            mac_input_valid <= 1'b1;
-                            state           <= ST_MAC_FEED;
+                            if (next_weight_cap && next_feat_cap) begin
+                                mac_input_valid <= 1'b1;
+                                state           <= ST_MAC_FEED;
+                            end
                         end
                     end
                 end

@@ -121,7 +121,7 @@ module cnn_param_manager
         end
     end
 
-    // Output mux (explicit signed width cast to PARAM_BITS)
+    // Output mux (explicit signed width cast to PARAM_BITS + X-flag on ROM data)
     always_comb begin
         param_data  = '0;
         param_valid = 1'b0;
@@ -129,11 +129,25 @@ module cnn_param_manager
 
         if (pending_req_valid) begin
             if (pending_is_bias) begin
-                param_data  = PARAM_BITS'($signed(bias_data));
                 param_valid = bias_valid;
+                if (bias_valid) begin
+                    if (^bias_data === 1'bx) begin
+                        param_error = 1'b1;
+                        param_data  = '0;
+                    end else begin
+                        param_data = PARAM_BITS'($signed(bias_data));
+                    end
+                end
             end else begin
-                param_data  = PARAM_BITS'($signed(weight_data));
                 param_valid = weight_valid;
+                if (weight_valid) begin
+                    if (^weight_data === 1'bx) begin
+                        param_error = 1'b1;
+                        param_data  = '0;
+                    end else begin
+                        param_data = PARAM_BITS'($signed(weight_data));
+                    end
+                end
             end
         end
     end

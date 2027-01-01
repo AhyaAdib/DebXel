@@ -152,7 +152,7 @@ module cnn_layer_scheduler
                         end else if (next_layer_compatible) begin
                             boundary_wait <= 1'b0;
                             src_bank      <= dst_bank;
-                            dst_bank      <= src_bank;
+                            dst_bank      <= ~dst_bank;
                             current_layer <= current_layer + 1;
                             state         <= ST_LAUNCH;
                         end else if (!next_layer_is_conv) begin

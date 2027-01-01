@@ -47,7 +47,7 @@ module cnn_feature_buffer
             end
         end
 
-        return max_elements;
+        return (max_elements > 0) ? max_elements : 1;
     endfunction
 
     localparam int unsigned FEATURE_CAPACITY = derive_capacity();
@@ -63,6 +63,7 @@ module cnn_feature_buffer
     logic wr_addr_valid;
     logic rd_bank_valid;
     logic wr_bank_valid;
+    logic wr_txn_valid;
 
     always_comb begin
         rd_addr_valid = (int'(rd_addr) < int'(DEPTH));
@@ -70,6 +71,7 @@ module cnn_feature_buffer
         rd_bank_valid = (int'(rd_bank) == BANK_A) || (int'(rd_bank) == BANK_B);
         wr_bank_valid = (int'(wr_bank) == BANK_A) || (int'(wr_bank) == BANK_B);
         wr_ready      = wr_addr_valid && wr_bank_valid;
+        wr_txn_valid  = wr_en && wr_ready;
     end
 
     // Synchronous read: read-first on same-bank, same-address collision.
@@ -84,10 +86,11 @@ module cnn_feature_buffer
 
             if (rd_en) begin
                 if (rd_addr_valid && rd_bank_valid) begin
-                    if (int'(rd_bank) == BANK_A)
-                        rd_data <= bank_a[rd_addr];
-                    else
-                        rd_data <= bank_b[rd_addr];
+                    unique case (int'(rd_bank))
+                        BANK_A:  rd_data <= bank_a[rd_addr];
+                        BANK_B:  rd_data <= bank_b[rd_addr];
+                        default: rd_data <= '0;
+                    endcase
                     rd_valid <= 1'b1;
                 end else begin
                     rd_error <= 1'b1;
@@ -96,22 +99,34 @@ module cnn_feature_buffer
         end
     end
 
-    // Independent synchronous write port (no full-memory reset clear).
+    // Independent synchronous write port (no full-memory reset clear for BRAM inference).
     always_ff @(posedge clk) begin
-        if (!rst && wr_en && wr_addr_valid && wr_bank_valid) begin
-            if (int'(wr_bank) == BANK_A)
-                bank_a[wr_addr] <= wr_data;
-            else
-                bank_b[wr_addr] <= wr_data;
+        if (rst) begin
+            wr_error <= 1'b0;
+        end else begin
+            wr_error <= wr_en && !wr_ready;
+
+            if (wr_txn_valid) begin
+                unique case (int'(wr_bank))
+                    BANK_A:  bank_a[wr_addr] <= wr_data;
+                    BANK_B:  bank_b[wr_addr] <= wr_data;
+                    default: ;
+                endcase
+            end
         end
     end
 
+`ifndef SYNTHESIS
+    int unsigned x_wr_warnings = 0;
+
     always_ff @(posedge clk) begin
-        if (rst)
-            wr_error <= 1'b0;
-        else
-            wr_error <= wr_en && !(wr_addr_valid && wr_bank_valid);
+        if (!rst && wr_txn_valid && (^wr_data === 1'bx) && (x_wr_warnings < 8)) begin
+            x_wr_warnings++;
+            $warning("[FEAT_BUF_X_WR] t=%0t bank=%0d addr=%0d wr_data=%h",
+                     $time, int'(wr_bank), int'(wr_addr), wr_data);
+        end
     end
+`endif
 
     // Elaboration-time sanity checks.
     initial begin

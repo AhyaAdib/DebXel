@@ -44,8 +44,9 @@ module cnn_pooling
     localparam int unsigned POOL_NONE    = 0;
     localparam int unsigned POOL_MAXPOOL = 1;
 
+    // Minimum representable signed value for DATA_BITS
     localparam logic signed [DATA_BITS-1:0] NEG_INF =
-        -(signed'({{(DATA_BITS-1){1'b0}}, 1'b1}));
+        $signed({1'b1, {(DATA_BITS-1){1'b0}}});
 
     typedef enum logic [3:0] {
         ST_IDLE,
@@ -129,6 +130,7 @@ module cnn_pooling
                     if ((in_h == 0) || (in_w == 0) || (channels == 0)) begin
                         state <= ST_ERROR;
                     end else if (pool_type == POOL_NONE) begin
+                        // Dimensions are validated above before bypassing pooling
                         state <= ST_DONE;
                     end else if (pool_type == POOL_MAXPOOL) begin
                         if ((pool_h == 0) || (pool_w == 0) || (pool_stride == 0)) begin
