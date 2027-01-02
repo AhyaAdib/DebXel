@@ -3,8 +3,8 @@
 `include "dxl_tinycnn_config.vh"
 
 module cnn_param_rom #(
-    parameter WEIGHT_INIT_FILE = "param/cnn_weights.hex",
-    parameter BIAS_INIT_FILE   = "param/cnn_biases.hex"
+    parameter string WEIGHT_INIT_FILE = "rtl/memory/param/cnn_weights.hex",
+    parameter string BIAS_INIT_FILE   = "rtl/memory/param/cnn_biases.hex"
 )(
     input  logic clk,
     input  logic rst,
@@ -44,11 +44,8 @@ module cnn_param_rom #(
 
     // Address validation
     always_comb begin
-        weight_addr_valid =
-            (int'(weight_addr) < WEIGHT_DEPTH);
-
-        bias_addr_valid =
-            (int'(bias_addr) < BIAS_DEPTH);
+        weight_addr_valid = (int'(weight_addr) < int'(WEIGHT_DEPTH));
+        bias_addr_valid   = (int'(bias_addr)   < int'(BIAS_DEPTH));
     end
 
     // Memory initialization
@@ -62,24 +59,25 @@ module cnn_param_rom #(
 
     // Synchronous weight read
     always_ff @(posedge clk) begin
-        if (weight_rd_en && weight_addr_valid)
-            weight_data <= weight_mem[weight_addr];
+        if (rst) begin
+            weight_data  <= '0;
+            weight_valid <= 1'b0;
+        end else begin
+            weight_valid <= weight_rd_en && weight_addr_valid;
+            if (weight_rd_en && weight_addr_valid)
+                weight_data <= weight_mem[weight_addr];
+        end
     end
 
     // Synchronous bias read
     always_ff @(posedge clk) begin
-        if (bias_rd_en && bias_addr_valid)
-            bias_data <= bias_mem[bias_addr];
-    end
-
-    // Read response validity
-    always_ff @(posedge clk) begin
         if (rst) begin
-            weight_valid <= 1'b0;
-            bias_valid   <= 1'b0;
+            bias_data  <= '0;
+            bias_valid <= 1'b0;
         end else begin
-            weight_valid <= weight_rd_en && weight_addr_valid;
-            bias_valid   <= bias_rd_en && bias_addr_valid;
+            bias_valid <= bias_rd_en && bias_addr_valid;
+            if (bias_rd_en && bias_addr_valid)
+                bias_data <= bias_mem[bias_addr];
         end
     end
 

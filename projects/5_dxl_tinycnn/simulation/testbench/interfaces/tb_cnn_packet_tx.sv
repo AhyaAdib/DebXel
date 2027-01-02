@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-import cnn_packet_pkg::*;
+import dxl_tinycnn_config_pkg::*;
 
 module tb_cnn_packet_tx;
 
@@ -113,7 +113,7 @@ module tb_cnn_packet_tx;
         pkt_type     = ptype;
         pkt_sequence = seq;
         pkt_length   = 16'(len);
-        tx_ready     = 1'b1;
+        tx_ready     = stall_tx ? 1'b0 : 1'b1;
         @(posedge clk);
         #1;
         @(negedge clk);
@@ -121,10 +121,9 @@ module tb_cnn_packet_tx;
 
         cyc = 0;
         while (!saw_done && (cyc < (len * 6 + 200))) begin
-            // stall based on cycle count, not beat count
             tx_ready = stall_tx ? ((cyc % 5) != 0) : 1'b1;
             #1;
-            if (tx_valid && tx_ready) // sample BEFORE the edge
+            if (tx_valid && tx_ready)       // sample BEFORE the edge
                 tx_capture.push_back(tx_data);
             @(posedge clk);
             #1;
@@ -134,6 +133,7 @@ module tb_cnn_packet_tx;
             cyc++;
         end
 
+        @(negedge clk);
         tx_ready = 1'b1;
         #1;
 

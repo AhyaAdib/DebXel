@@ -4,8 +4,8 @@
 module cnn_param_manager
   import dxl_tinycnn_config_pkg::*;
 #(
-    parameter string WEIGHT_INIT_FILE = "param/cnn_weights.hex",
-    parameter string BIAS_INIT_FILE   = "param/cnn_biases.hex",
+    parameter string WEIGHT_INIT_FILE = "rtl/memory/param/cnn_weights.hex",
+    parameter string BIAS_INIT_FILE   = "rtl/memory/param/cnn_biases.hex",
 
     localparam int unsigned MAX_DEPTH    = (`CNN_TOTAL_WEIGHTS > `CNN_TOTAL_BIASES) ? `CNN_TOTAL_WEIGHTS : `CNN_TOTAL_BIASES,
     localparam int unsigned LAYER_IDX_W  = (`CNN_NUM_LAYERS > 1) ? $clog2(`CNN_NUM_LAYERS) : 1,
@@ -74,15 +74,15 @@ module cnn_param_manager
         bias_rd_en         = 1'b0;
         address_valid      = 1'b0;
 
-        if (rd_en && (int'(layer_idx) < LAYER_COUNT)) begin
+        if (rd_en && (int'(layer_idx) < int'(LAYER_COUNT))) begin
             if (!param_is_bias) begin
-                if (int'(local_addr) < CNN_LAYER_WEIGHT_CNT[layer_idx]) begin
+                if (int'(local_addr) < int'(CNN_LAYER_WEIGHT_CNT[layer_idx])) begin
                     global_weight_addr = get_weight_base(layer_idx) + WEIGHT_ADDR_W'(local_addr);
                     weight_rd_en       = 1'b1;
                     address_valid      = 1'b1;
                 end
             end else begin
-                if (int'(local_addr) < CNN_LAYER_BIAS_CNT[layer_idx]) begin
+                if (int'(local_addr) < int'(CNN_LAYER_BIAS_CNT[layer_idx])) begin
                     global_bias_addr = get_bias_base(layer_idx) + BIAS_ADDR_W'(local_addr);
                     bias_rd_en       = 1'b1;
                     address_valid      = 1'b1;
@@ -121,7 +121,7 @@ module cnn_param_manager
         end
     end
 
-    // Output mux (explicit signed width cast to PARAM_BITS + X-flag on ROM data)
+    // Output mux (sign-extended width cast to PARAM_BITS + X-flag on ROM data)
     always_comb begin
         param_data  = '0;
         param_valid = 1'b0;

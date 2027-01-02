@@ -235,6 +235,7 @@ module cnn_multilayer_controller
         .layer_error       (scheduler_error)
     );
 
+    // Ensure controller error immediately forces busy=0 so gates/arbiters never deadlock
     assign busy = !any_error && (ctrl_state != CTRL_ERROR) && (
                       scheduler_busy ||
                       pool_busy ||
@@ -347,10 +348,7 @@ module cnn_multilayer_controller
             act_addr_pipe  <= '0;
             act_addr_valid <= 1'b0;
         end else begin
-            if (act_wr_fire && !act_wr_accept) begin
-                act_addr_pipe  <= engine_wr_addr;
-                act_addr_valid <= 1'b1;
-            end else if (act_wr_fire && act_wr_accept) begin
+            if (act_wr_fire) begin
                 act_addr_pipe  <= engine_wr_addr;
                 act_addr_valid <= 1'b1;
             end else if (act_wr_accept) begin

@@ -1,5 +1,6 @@
 `timescale 1ns/1ps
-import cnn_packet_pkg::*;
+`include "dxl_tinycnn_config.vh"
+import dxl_tinycnn_config_pkg::*;
 
 module tb_crc16_ccitt;
 
@@ -30,17 +31,18 @@ module tb_crc16_ccitt;
 
     // Independent non-table reference for CRC-16/CCITT-FALSE
     function automatic logic [15:0] ref_crc_stream(input byte buf_bytes[]);
-        int unsigned reg16 = 16'hFFFF;
+        logic [15:0] reg16;
+        reg16 = 16'hFFFF;
         for (int i = 0; i < buf_bytes.size(); i++) begin
             reg16 = reg16 ^ ({8'h00, buf_bytes[i]} << 8);
             for (int b = 0; b < 8; b++) begin
-                if ((reg16 & 16'h8000) != 0)
-                    reg16 = ((reg16 << 1) ^ 16'h1021) & 16'hFFFF;
+                if (reg16[15])
+                    reg16 = (reg16 << 1) ^ 16'h1021;
                 else
-                    reg16 = (reg16 << 1) & 16'hFFFF;
+                    reg16 = reg16 << 1;
             end
         end
-        return 16'(reg16);
+        return reg16;
     endfunction
 
     task automatic check_eq(input string id, input logic [15:0] got, input logic [15:0] exp);
@@ -79,12 +81,12 @@ module tb_crc16_ccitt;
         #1;
     endtask
 
-    initial begin
-        byte msg_123456789[] = '{"1","2","3","4","5","6","7","8","9"};
-        byte msg_00[]        = '{8'h00};
-        byte msg_ff[]        = '{8'hFF};
-        byte msg_multi[]     = '{8'h01, 8'h00, 8'h00, 8'h0C, 8'hDE, 8'hAD, 8'hBE, 8'hEF};
-        byte msg_pkt2[]      = '{8'h02, 8'h05, 8'h00, 8'h00};
+    initial begin : main_seq
+        automatic byte msg_123456789[] = '{"1","2","3","4","5","6","7","8","9"};
+        automatic byte msg_00[]        = '{8'h00};
+        automatic byte msg_ff[]        = '{8'hFF};
+        automatic byte msg_multi[]     = '{8'h01, 8'h00, 8'h00, 8'h0C, 8'hDE, 8'hAD, 8'hBE, 8'hEF};
+        automatic byte msg_pkt2[]      = '{8'h02, 8'h05, 8'h00, 8'h00};
 
         // CRC01: Reset returns CRC state to 0xFFFF
         rst = 1'b1; init = 1'b0; data_valid = 1'b0; data_in = 8'h00;

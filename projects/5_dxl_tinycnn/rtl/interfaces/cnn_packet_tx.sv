@@ -1,5 +1,6 @@
+
 `timescale 1ns/1ps
-import cnn_packet_pkg::*;
+import dxl_tinycnn_config_pkg::*;
 
 module cnn_packet_tx (
     input  logic        clk,
@@ -150,13 +151,13 @@ module cnn_packet_tx (
 
     always_ff @(posedge clk) begin
         if (rst) begin
-            state_q   <= PKT_TX_IDLE;
-            phase_q   <= TX_PHASE_FRAME;
-            type_q    <= 8'h00;
-            seq_q     <= 8'h00;
-            len_q     <= 16'd0;
-            pay_cnt_q <= 16'd0;
-            tx_done_q <= 1'b0;
+            state_q       <= PKT_TX_IDLE;
+            phase_q       <= TX_PHASE_FRAME;
+            type_q        <= 8'h00;
+            seq_q         <= 8'h00;
+            len_q         <= 16'd0;
+            pay_cnt_q     <= 16'd0;
+            tx_done_q     <= 1'b0;
         end else begin
             tx_done_q <= 1'b0;
 
@@ -181,18 +182,19 @@ module cnn_packet_tx (
 
                         PKT_TX_LEN_HI: begin
                             if (fire) begin
-                                if (len_q == 16'd0)
-                                    phase_q <= TX_PHASE_CRC_LO;
-                                else
+                                if (len_q == 16'd0) begin
+                                    phase_q       <= TX_PHASE_CRC_LO;
+                                end else begin
                                     state_q <= PKT_TX_PAYLOAD;
+                                end
                             end
                         end
 
                         PKT_TX_PAYLOAD: begin
                             if (fire) begin
                                 if ((pay_cnt_q + 16'd1) >= len_q) begin
-                                    pay_cnt_q <= pay_cnt_q + 16'd1;
-                                    phase_q   <= TX_PHASE_CRC_LO;
+                                    pay_cnt_q     <= pay_cnt_q + 16'd1;
+                                    phase_q       <= TX_PHASE_CRC_LO;
                                 end else begin
                                     pay_cnt_q <= pay_cnt_q + 16'd1;
                                 end

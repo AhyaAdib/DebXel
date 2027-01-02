@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Compile dxl_tinycnn.json into global Verilog macros and an SV layer package."""
+# Compile dxl_tinycnn.json into Verilog macros and an SV layer package
 
 from __future__ import annotations
 
@@ -31,7 +30,19 @@ REQUIRED_SECTIONS = (
 )
 QUANT_SIGNALS = ("input", "weight", "bias", "activation", "accumulator")
 
-# Field order of cnn_layer_cfg_t: (SystemVerilog name, derived layer key).
+# JSON key -> constant suffix (PKT_TYPE_<suffix>)
+PACKET_TYPES = {
+    "image": "IMAGE", "inference_request": "INFERENCE",
+    "classification_result": "RESULT", "status": "STATUS", "error": "ERROR",
+}
+ERROR_CODES = (
+    "invalid_sync", "unsupported_type", "invalid_length", "crc_mismatch",
+    "no_valid_image", "busy", "incomplete_packet", "uart_transport",
+)
+# TYPE (1) + SEQ (1) + LEN (2)
+HEADER_NON_SYNC_BYTES = 4
+
+# Field order of cnn_layer_cfg_t: (SV name, derived layer key)
 LAYER_FIELDS = (
     ("layer_type", "type"), ("activation", "activation"),
     ("pool_type", "pool_type"), ("use_bias", "use_bias"),
@@ -47,7 +58,7 @@ LAYER_FIELDS = (
 )
 
 
-# ---------------------------------------------------------------- Validation helpers
+# Validation helpers
 
 def require_int(value: Any, name: str, minimum: int = 1) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
@@ -88,7 +99,7 @@ def require_choice(value: Any, choices: set[str], name: str) -> str:
     return value
 
 
-# ---------------------------------------------------------------- General helpers
+# General helpers
 
 def output_dim(size: int, kernel: int, stride: int, padding: int) -> int:
     numerator = size + 2 * padding - kernel
@@ -108,7 +119,7 @@ def load_config(path: Path) -> dict[str, Any]:
 
 
 def resolve_config(source: dict[str, Any]) -> dict[str, Any]:
-    """Resolve the selected image profile without modifying the source."""
+    # Apply the active image profile to a copy
     config = copy.deepcopy(source)
     image = require_obj(config.get("image"), "image")
     profiles = image.get("profiles")
@@ -130,7 +141,7 @@ def resolve_config(source: dict[str, Any]) -> dict[str, Any]:
     return config
 
 
-# ---------------------------------------------------------------- Section validation
+# Section validation
 
 def validate_image(image: dict[str, Any]) -> None:
     for key in ("input_width", "input_height", "input_channels", "pixel_bits"):
@@ -205,7 +216,89 @@ def validate_model(model: dict[str, Any], cnn: dict[str, Any]) -> None:
     require_choice(cnn.get("weight_layout"), WEIGHT_LAYOUTS, "cnn.weight_layout")
 
 
-# ---------------------------------------------------------------- Layer derivation
+def require_byte(value: Any, name: str) -> int:
+    if require_int(value, name, 0) > 0xFF:
+        raise ValueError(f"{name} must fit in one byte.")
+    return value
+
+
+def validate_communication(comm: dict[str, Any]) -> None:
+    sync = require_list(comm.get("sync_bytes"), "communication.sync_bytes")
+    if len(sync) != 2:
+        raise ValueError("communication.sync_bytes must contain exactly 2 bytes.")
+    for i, value in enumerate(sync):
+        require_byte(value, f"communication.sync_bytes[{i}]")
+
+    for section, keys in (("packet_types", PACKET_TYPES), ("error_codes", ERROR_CODES)):
+        values = require_obj(comm.get(section), f"communication.{section}")
+        if set(values) != set(keys):
+            raise ValueError(f"communication.{section} must define exactly {sorted(keys)}.")
+        for key, value in values.items():
+            require_byte(value, f"communication.{section}.{key}")
+        if len(set(values.values())) != len(values):
+            raise ValueError(f"communication.{section} values must be unique.")
+
+    crc = require_obj(comm.get("crc"), "communication.crc")
+    require_str(crc.get("name"), "communication.crc.name")
+    if crc.get("width") != 16:
+        raise ValueError("Only a 16-bit CRC is supported.")
+    for key in ("poly", "init", "xor_out", "check_123456789"):
+        if require_int(crc.get(key), f"communication.crc.{key}", 0) > 0xFFFF:
+            raise ValueError(f"communication.crc.{key} must fit in 16 bits.")
+    if crc16(b"123456789", crc) != crc["check_123456789"]:
+        raise ValueError("communication.crc.check_123456789 does not match poly/init/xor_out.")
+
+    for section, keys in (
+        ("result_payload", ("class_bytes", "logit_bytes", "cycle_bytes")),
+        ("error_payload", ("code_bytes", "type_bytes", "detail_bytes")),
+    ):
+        values = require_obj(comm.get(section), f"communication.{section}")
+        for key in keys:
+            require_int(values.get(key), f"communication.{section}.{key}")
+
+
+def crc16(data: bytes, crc: dict[str, Any]) -> int:
+    # MSB-first CRC-16, matches the RTL
+    reg = crc["init"]
+    for byte in data:
+        reg ^= byte << 8
+        for _ in range(8):
+            reg = ((reg << 1) ^ crc["poly"] if reg & 0x8000 else reg << 1) & 0xFFFF
+    return reg ^ crc["xor_out"]
+
+
+def packet_macros(
+    comm: dict[str, Any], derived: dict[str, Any], image_bytes: int
+) -> dict[str, int]:
+    result, error, crc = comm["result_payload"], comm["error_payload"], comm["crc"]
+    result_bytes = (result["class_bytes"]
+                    + derived["output_elements"] * result["logit_bytes"]
+                    + result["cycle_bytes"])
+    error_bytes = sum(error[k] for k in ("code_bytes", "type_bytes", "detail_bytes"))
+    max_bytes = max(image_bytes, result_bytes, error_bytes)
+    if max_bytes > 0xFFFF:
+        raise ValueError("Packet payload does not fit the 16-bit length field.")
+
+    return {
+        "PKT_SYNC_BYTE_0": comm["sync_bytes"][0],
+        "PKT_SYNC_BYTE_1": comm["sync_bytes"][1],
+        "PKT_SYNC_BYTES": len(comm["sync_bytes"]),
+        "PKT_HEADER_NON_SYNC_BYTES": HEADER_NON_SYNC_BYTES,
+        "PKT_CRC_BYTES": crc["width"] // 8,
+        **{f"PKT_TYPE_{s}": comm["packet_types"][k] for k, s in PACKET_TYPES.items()},
+        "PKT_MAX_IMAGE_PAYLOAD_BYTES": image_bytes,
+        "PKT_MAX_PAYLOAD_BYTES": max_bytes,
+        "PKT_RESULT_PAYLOAD_BYTES": result_bytes,
+        "PKT_ERROR_PAYLOAD_BYTES": error_bytes,
+        "PKT_CRC_POLY": crc["poly"],
+        "PKT_CRC_INIT": crc["init"],
+        "PKT_CRC_XOR_OUT": crc["xor_out"],
+        "PKT_CRC_CHECK_123456789": crc["check_123456789"],
+        **{f"PKT_ERR_{k.upper()}": comm["error_codes"][k] for k in ERROR_CODES},
+    }
+
+
+# Layer derivation
 
 def derive_layers(image: dict[str, Any], cnn: dict[str, Any]) -> dict[str, Any]:
     height, width, channels = (
@@ -244,7 +337,7 @@ def derive_layers(image: dict[str, Any], cnn: dict[str, Any]) -> dict[str, Any]:
 
         input_h, input_w, input_ch = height, width, channels
 
-        # Defaults for layers that do not use convolution/pooling.
+        # Defaults for layers without conv/pooling
         kernel_h = kernel_w = stride = pool_h = pool_w = pool_stride = 1
         padding = pool_type = in_features = out_features = 0
         conv_h, conv_w = height, width
@@ -272,7 +365,7 @@ def derive_layers(image: dict[str, Any], cnn: dict[str, Any]) -> dict[str, Any]:
             bias_count = output_ch if use_bias else 0
             mac_count = conv_h * conv_w * weight_count
 
-            # Pooling is applied after convolution.
+            # Pooling after convolution
             output_h, output_w = conv_h, conv_w
             pooling = layer.get("pooling")
             if pooling is not None:
@@ -288,7 +381,7 @@ def derive_layers(image: dict[str, Any], cnn: dict[str, Any]) -> dict[str, Any]:
                 output_h = output_dim(conv_h, pool_h, pool_stride, 0)
                 output_w = output_dim(conv_w, pool_w, pool_stride, 0)
 
-        else:  # Fully connected layer.
+        else:  # Fully connected
             has_fc = True
             if index != len(layers) - 1:
                 raise ValueError(f"{name}: fully connected layer must be the final layer.")
@@ -358,10 +451,17 @@ def validate_and_derive(config: dict[str, Any]) -> dict[str, Any]:
     validate_hardware(config["hardware"], config["transport"])
     validate_quantization(config["quantization"])
     validate_model(config["model"], config["cnn"])
-    return derive_layers(config["image"], config["cnn"])
+    validate_communication(config["communication"])
+    derived = derive_layers(config["image"], config["cnn"])
+    if derived["output_elements"] != config["model"]["num_classes"]:
+        raise ValueError(
+            f"cnn output elements ({derived['output_elements']}) must equal "
+            f"model.num_classes ({config['model']['num_classes']})."
+        )
+    return derived
 
 
-# ---------------------------------------------------------------- Verilog header
+# Verilog header
 
 def build_macros(config: dict[str, Any], derived: dict[str, Any]) -> dict[str, Any]:
     image, hardware = config["image"], config["hardware"]
@@ -402,10 +502,10 @@ def build_macros(config: dict[str, Any], derived: dict[str, Any]) -> dict[str, A
         "CNN_INPUT_LAYOUT": cnn["data_layout"],
         "CNN_WEIGHT_LAYOUT": cnn["weight_layout"],
         "CNN_FRAC_BITS": quant["fractional_bits"],
-        "CNN_FRACTIONAL_BITS": quant["fractional_bits"],  # compatibility alias
+        "CNN_FRACTIONAL_BITS": quant["fractional_bits"],  # alias
     }
 
-    # Quantization macros, including the long-name compatibility aliases.
+    # Quantization macros and long-name aliases
     for signal, short in zip(QUANT_SIGNALS, ("INPUT", "WEIGHT", "BIAS", "ACT", "ACC")):
         names = [short]
         if short in ("ACT", "ACC"):
@@ -414,7 +514,7 @@ def build_macros(config: dict[str, Any], derived: dict[str, Any]) -> dict[str, A
             macros[f"CNN_{alias}_BITS"] = quant[f"{signal}_bits"]
             macros[f"CNN_{alias}_SIGNED"] = int(quant[f"{signal}_signed"])
 
-    # Legacy aliases describe the first CNN convolution, not a separate Sobel engine.
+    # Legacy aliases for the first conv layer
     first_conv = next((x for x in derived["layers"] if x["type"] == "conv2d"), None)
     if first_conv is not None:
         macros.update({
@@ -423,6 +523,9 @@ def build_macros(config: dict[str, Any], derived: dict[str, Any]) -> dict[str, A
             "CONVOLUTION_KERNEL_HEIGHT": first_conv["kernel_h"],
             "CONVOLUTION_KERNEL_WIDTH": first_conv["kernel_w"],
         })
+
+    # Packet protocol
+    macros.update(packet_macros(config["communication"], derived, macros["IMG_BYTES_IN"]))
 
     for index, class_name in enumerate(model["class_names"]):
         macros[f"CNN_CLASS_NAME_{index}"] = class_name
@@ -460,7 +563,54 @@ def build_global_header(
     ])
 
 
-# ---------------------------------------------------------------- SystemVerilog package
+# SystemVerilog package
+
+def build_protocol_section() -> list[str]:
+    # Typed SV view of the PKT_* macros
+    def param(sv_type: str, name: str, macro: str) -> str:
+        return f"  localparam {sv_type:<12} {name:<26} = `{macro};"
+
+    word = "logic [15:0]"
+    return [
+        "  // ---------------- Packet protocol ----------------",
+        "  // Frame: SYNC0 SYNC1 TYPE SEQ LEN_LO LEN_HI PAYLOAD CRC_LO CRC_HI",
+        *(param("byte", f"SYNC_BYTE_{i}", f"PKT_SYNC_BYTE_{i}") for i in (0, 1)),
+        *(param("int", n, f"PKT_{n}")
+          for n in ("SYNC_BYTES", "HEADER_NON_SYNC_BYTES", "CRC_BYTES")),
+        "",
+        *(param("byte", f"PKT_TYPE_{s}", f"PKT_TYPE_{s}") for s in PACKET_TYPES.values()),
+        "",
+        param("int", "MAX_IMAGE_PAYLOAD_BYTES", "PKT_MAX_IMAGE_PAYLOAD_BYTES"),
+        param("int", "MAX_PACKET_PAYLOAD_BYTES", "PKT_MAX_PAYLOAD_BYTES"),
+        param("int", "RESULT_PAYLOAD_BYTES", "PKT_RESULT_PAYLOAD_BYTES"),
+        param("int", "ERROR_PAYLOAD_BYTES", "PKT_ERROR_PAYLOAD_BYTES"),
+        param("int", "NUM_RESULT_CLASSES", "CNN_NUM_CLASSES"),
+        "",
+        param(word, "CRC16_POLY", "PKT_CRC_POLY"),
+        param(word, "CRC16_INIT", "PKT_CRC_INIT"),
+        param(word, "CRC16_XOR_OUT", "PKT_CRC_XOR_OUT"),
+        param(word, "CRC16_CHECK_123456789", "PKT_CRC_CHECK_123456789"),
+        "",
+        *(param("byte", f"ERR_{k.upper()}", f"PKT_ERR_{k.upper()}") for k in ERROR_CODES),
+        "",
+        "  // One-byte CRC update (MSB first), used by testbenches.",
+        "  function automatic logic [15:0] crc16_ccitt_false_byte(",
+        "    input logic [15:0] crc_in,",
+        "    input logic [7:0]  data_byte",
+        "  );",
+        "    logic [15:0] crc_work;",
+        "    crc_work = crc_in ^ {data_byte, 8'h00};",
+        "    for (int b = 0; b < 8; b++) begin",
+        "      if (crc_work[15])",
+        "        crc_work = (crc_work << 1) ^ CRC16_POLY;",
+        "      else",
+        "        crc_work = crc_work << 1;",
+        "    end",
+        "    return crc_work ^ CRC16_XOR_OUT;",
+        "  endfunction",
+        "",
+    ]
+
 
 def build_layer_package(
     config: dict[str, Any], digest: str, derived: dict[str, Any]
@@ -510,7 +660,7 @@ def build_layer_package(
                     (x["weight_count"] for x in layers)),
         array_param("int unsigned", "CNN_LAYER_BIAS_CNT",
                     (x["bias_count"] for x in layers)),
-        # Names remain available for debug and verification.
+        # Names for debug and verification
         array_param("string", "CNN_LAYER_NAMES",
                     (json.dumps(x["name"]) for x in layers)),
         "",
@@ -521,11 +671,12 @@ def build_layer_package(
         "    endcase",
         "  endfunction",
         "",
+        *build_protocol_section(),
         "endpackage",
         "",
     ])
 
-# ---------------------------------------------------------------- Output and CLI
+# Output and CLI
 
 def write_or_check(path: Path, content: str, check: bool) -> None:
     if check:
@@ -607,7 +758,7 @@ def main() -> None:
     args = parser.parse_args()
 
     source = load_config(args.config)
-    digest = sha256_config(source)  # Hash the original JSON, not the resolved copy.
+    digest = sha256_config(source)  # hash the original JSON
     config = resolve_config(source)
     derived = validate_and_derive(config)
 

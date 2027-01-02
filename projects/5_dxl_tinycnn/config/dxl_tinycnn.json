@@ -1,4 +1,5 @@
 
+
 {
   "hardware": {
     "board": "Cmod_S7_25",
@@ -107,6 +108,27 @@
       "classification_result": 3,
       "status": 4,
       "error": 5
+    },
+    "sync_bytes": [170, 85],
+    "crc": {
+      "name": "CRC-16/CCITT-FALSE",
+      "width": 16,
+      "poly": 4129,
+      "init": 65535,
+      "xor_out": 0,
+      "check_123456789": 10673
+    },
+    "result_payload": { "class_bytes": 1, "logit_bytes": 4, "cycle_bytes": 4 },
+    "error_payload": { "code_bytes": 1, "type_bytes": 1, "detail_bytes": 2 },
+    "error_codes": {
+      "invalid_sync": 1,
+      "unsupported_type": 2,
+      "invalid_length": 3,
+      "crc_mismatch": 4,
+      "no_valid_image": 5,
+      "busy": 6,
+      "incomplete_packet": 7,
+      "uart_transport": 8
     }
   },
   "model": {

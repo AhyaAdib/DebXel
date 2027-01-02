@@ -1,7 +1,10 @@
 `timescale 1ns/1ps
 import cnn_packet_pkg::*;
 
-module cnn_packet_rx (
+module cnn_packet_rx #(
+    // Max idle clocks between bytes inside a frame before ERR_INCOMPLETE_PACKET.
+    parameter int unsigned TIMEOUT_CLKS = 1 << 20
+) (
     input  logic        clk,
     input  logic        rst,
 
@@ -65,6 +68,13 @@ module cnn_packet_rx (
         .data_in    (crc_data_in),
         .crc_out    (crc_out)
     );
+
+    int unsigned idle_cnt_q;
+    logic        timeout_hit;
+
+    // No timeout while idle or while a complete packet waits for packet_ready.
+    assign timeout_hit = (state_q != PKT_RX_IDLE) && (state_q != PKT_RX_VALIDATE) &&
+                         !rx_valid && (idle_cnt_q >= TIMEOUT_CLKS - 1);
 
     assign len_next = {rx_data, len_q[7:0]};
 
@@ -150,8 +160,14 @@ module cnn_packet_rx (
             err_seq_q  <= 8'h00;
             err_type_q <= 8'h00;
             pkt_done_q <= 1'b0;
+            idle_cnt_q <= 0;
         end else begin
             err_q <= 1'b0;
+
+            if (rx_valid || (state_q == PKT_RX_IDLE) || (state_q == PKT_RX_VALIDATE))
+                idle_cnt_q <= 0;
+            else
+                idle_cnt_q <= idle_cnt_q + 1;
 
             case (state_q)
                 PKT_RX_IDLE: begin
@@ -275,6 +291,16 @@ module cnn_packet_rx (
                     state_q    <= PKT_RX_IDLE;
                 end
             endcase
+
+            // Placed after the case so the abort wins.
+            if (timeout_hit) begin
+                err_q      <= 1'b1;
+                err_code_q <= ERR_INCOMPLETE_PACKET;
+                err_seq_q  <= (state_q inside {PKT_RX_SYNC_1, PKT_RX_TYPE, PKT_RX_SEQ}) ? 8'h00 : seq_q;
+                err_type_q <= (state_q inside {PKT_RX_SYNC_1, PKT_RX_TYPE}) ? 8'h00 : type_q;
+                pkt_done_q <= 1'b0;
+                state_q    <= PKT_RX_IDLE;
+            end
         end
     end
 

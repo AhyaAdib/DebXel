@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-import cnn_packet_pkg::*;
+import dxl_tinycnn_config_pkg::*;
 
 module tb_cnn_packet_rx;
 
@@ -138,12 +138,10 @@ module tb_cnn_packet_rx;
             #1;
             guard++;
         end
-
         @(posedge clk); // exactly one handshake edge
         #1;
         @(negedge clk);
-        rx_valid      = 1'b0;
-        payload_ready = 1'b1;
+        rx_valid = 1'b0;
         #1;
     endtask
 
